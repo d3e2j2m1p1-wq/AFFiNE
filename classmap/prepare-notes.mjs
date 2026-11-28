@@ -67,7 +67,7 @@ html = html.replace('<meta charset="utf-8">', `<meta charset="utf-8">
 html = html
   .replace(/<title>[^<]*<\/title>/, '<title>ClassMap Notes</title>')
   .replace(/\s*<meta (?:property|name)="(?:description|twitter:[^"]*|og:[^"]*)"[^>]*>/g, '')
-  .replace(/<meta name="theme-color"[^>]*>/, '<meta name="theme-color" content="#F7EFDF">\n    <meta name="description" content="Planning notes and a class whiteboard from ClassMap. Everything stays on your device.">\n    <meta name="robots" content="noindex">')
+  .replace(/<meta name="theme-color"[^>]*>/, '<meta name="theme-color" content="#F7EFDF">\n    <meta name="description" content="Planning notes and a class whiteboard from ClassMap. Everything stays on your device.">')
   .replace(/\s*<link rel="(?:apple-touch-icon|icon|shortcut icon)"[^>]*>/g, '')
   .replace(/<link rel="manifest"[^>]*>/, `<link rel="manifest" href="${BASE}/manifest.json">
     <link rel="icon" href="${BASE}/brand/favicon-32.png" sizes="32x32">

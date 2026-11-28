@@ -55,6 +55,30 @@ index 3b358521a12074f4963dbb8f61d97f8163ed819d..13cfec9ff792daf7cb11fad304b6992f
    Transparent: Transparent,
  } as const;
  
+diff --git a/blocksuite/affine/widgets/linked-doc/src/transformers/zip.ts b/blocksuite/affine/widgets/linked-doc/src/transformers/zip.ts
+index 5aaf22575294d49eaee7ab8921de9933a956a25d..099e699823ba46b7b2b1e9c473d8cb87f4d4d7ac 100644
+--- a/blocksuite/affine/widgets/linked-doc/src/transformers/zip.ts
++++ b/blocksuite/affine/widgets/linked-doc/src/transformers/zip.ts
+@@ -11,7 +11,9 @@ import { download, Unzip, Zip } from './utils.js';
+ async function exportDocs(
+   collection: Workspace,
+   schema: Schema,
+-  docs: Store[]
++  docs: Store[],
++  // ClassMap Notes: lets a full backup get a readable file name
++  fileName?: string
+ ) {
+   const zip = new Zip();
+   const job = new Transformer({
+@@ -71,7 +73,7 @@ async function exportDocs(
+ 
+   const downloadBlob = await zip.generate();
+   // Use the collection id as the zip file name
+-  return download(downloadBlob, `${collection.id}.bs.zip`);
++  return download(downloadBlob, fileName ?? `${collection.id}.bs.zip`);
+ }
+ 
+ async function importDocs(
 diff --git a/packages/frontend/apps/web/src/app.tsx b/packages/frontend/apps/web/src/app.tsx
 index 289fc4577168fa37821fee6313356109f5123326..bcfeb37fb922a2a4f9bbe81833d300f7fa658321 100644
 --- a/packages/frontend/apps/web/src/app.tsx
@@ -152,6 +176,817 @@ index 5c94c37ef11715127c93e5a41cf370604ccff6cf..220153d4e5b7f4a0c452720ffdd6f73f
      },
    };
  }
+diff --git a/packages/frontend/core/src/components/classmap/backup-panel.tsx b/packages/frontend/core/src/components/classmap/backup-panel.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..a44e85723ba2cd2cebf778a26561e882bbfc7fa2
+--- /dev/null
++++ b/packages/frontend/core/src/components/classmap/backup-panel.tsx
+@@ -0,0 +1,123 @@
++// ClassMap Notes: Settings → Notebook → Storage. Back up the notebook to a file and restore it.
++import { Button, notify } from '@affine/component';
++import {
++  SettingHeader,
++  SettingRow,
++  SettingWrapper,
++} from '@affine/component/setting-components';
++import { useLiveData, useService } from '@toeverything/infra';
++import { useCallback, useEffect, useState } from 'react';
++
++import { classmapLanguage } from '../../modules/cloud/local-only';
++import { WorkspaceService } from '../../modules/workspace';
++import { backupNotebook, lastBackupAt, restoreNotebook } from './backup';
++
++const t =
++  classmapLanguage() === 'es'
++    ? {
++        title: 'Copias de seguridad',
++        subtitle:
++          'Tus notas solo están en este navegador. Guarda una copia de vez en cuando.',
++        backup: 'Guardar copia de todo',
++        backupDesc: (when: string) =>
++          `Descarga todas las páginas de este cuaderno en un archivo .zip. Última copia: ${when}.`,
++        never: 'nunca',
++        restore: 'Restaurar una copia',
++        restoreDesc:
++          'Añade las páginas de un archivo de copia a este cuaderno. No borra nada. Las carpetas no se incluyen.',
++        keep: 'Mantener mis notas',
++        keepDesc: (ok: boolean | null) =>
++          ok === null
++            ? 'Este navegador no indica si puede borrar tus notas cuando falta espacio.'
++            : ok
++              ? 'El navegador no borrará tus notas cuando falte espacio.'
++              : 'El navegador podría borrar tus notas si falta espacio. Guarda copias con frecuencia.',
++        saved: (n: number) => `Copia guardada (${n} páginas) en tus Descargas.`,
++        restored: (n: number) => `${n} páginas restauradas.`,
++        failed: 'Algo salió mal. Inténtalo de nuevo.',
++      }
++    : {
++        title: 'Backups',
++        subtitle:
++          'Your notes live only in this browser. Save a copy now and then.',
++        backup: 'Back up everything',
++        backupDesc: (when: string) =>
++          `Downloads every page in this notebook as one .zip file. Last backup: ${when}.`,
++        never: 'never',
++        restore: 'Restore a backup',
++        restoreDesc:
++          "Adds the pages from a backup file to this notebook. Nothing is deleted. Folders aren't included.",
++        keep: 'Keep my notes',
++        keepDesc: (ok: boolean | null) =>
++          ok === null
++            ? "This browser doesn't say whether it may clear your notes when space runs low."
++            : ok
++              ? "The browser won't clear your notes when space runs low."
++              : 'The browser may clear your notes if space runs low. Back up often.',
++        saved: (n: number) => `Backup saved (${n} pages) to your Downloads.`,
++        restored: (n: number) => `${n} pages restored.`,
++        failed: 'Something went wrong. Please try again.',
++      };
++
++export const ClassMapBackupPanel = () => {
++  const workspace = useService(WorkspaceService).workspace;
++  const name = useLiveData(workspace.name$) ?? 'notebook';
++  const [last, setLast] = useState(() => lastBackupAt(workspace.id));
++  const [busy, setBusy] = useState(false);
++  const [persisted, setPersisted] = useState<boolean | null>(null);
++
++  useEffect(() => {
++    navigator.storage
++      ?.persisted?.()
++      .then(setPersisted)
++      .catch(() => setPersisted(null));
++  }, []);
++
++  const onBackup = useCallback(async () => {
++    setBusy(true);
++    try {
++      const pages = await backupNotebook(workspace, name);
++      setLast(lastBackupAt(workspace.id));
++      notify.success({ title: t.saved(pages) });
++    } catch {
++      notify.error({ title: t.failed });
++    } finally {
++      setBusy(false);
++    }
++  }, [workspace, name]);
++
++  const onRestore = useCallback(async () => {
++    try {
++      const pages = await restoreNotebook(workspace);
++      if (pages) notify.success({ title: t.restored(pages) });
++    } catch {
++      notify.error({ title: t.failed });
++    }
++  }, [workspace]);
++
++  const when = last ? new Date(last).toLocaleDateString() : t.never;
++
++  return (
++    <>
++      <SettingHeader title={t.title} subtitle={t.subtitle} />
++      <SettingWrapper>
++        <SettingRow name={t.backup} desc={t.backupDesc(when)}>
++          <Button
++            variant="primary"
++            onClick={onBackup}
++            loading={busy}
++            data-testid="cm-backup-button"
++          >
++            {t.backup}
++          </Button>
++        </SettingRow>
++        <SettingRow name={t.restore} desc={t.restoreDesc}>
++          <Button onClick={onRestore} data-testid="cm-restore-button">
++            {t.restore}
++          </Button>
++        </SettingRow>
++        <SettingRow name={t.keep} desc={t.keepDesc(persisted)} />
++      </SettingWrapper>
++    </>
++  );
++};
+diff --git a/packages/frontend/core/src/components/classmap/backup.ts b/packages/frontend/core/src/components/classmap/backup.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..73f575f88d1ddcc693c6ca52cbe1252219b7a0a9
+--- /dev/null
++++ b/packages/frontend/core/src/components/classmap/backup.ts
+@@ -0,0 +1,95 @@
++// ClassMap Notes: back up a whole notebook to one file, and restore from it.
++// Notebooks live only in this browser, so this file is the teacher's safety copy.
++// The file is the editor's own snapshot format (.zip), which Import → Snapshot also reads.
++import { ZipTransformer } from '@blocksuite/affine/widgets/linked-doc';
++
++import {
++  getAFFiNEWorkspaceSchema,
++  type Workspace,
++} from '../../modules/workspace';
++
++const lastKey = (workspaceId: string) => `cm-notes-last-backup:${workspaceId}`;
++const firstSeenKey = (workspaceId: string) =>
++  `cm-notes-first-seen:${workspaceId}`;
++
++export function lastBackupAt(workspaceId: string): number | null {
++  try {
++    const v = localStorage.getItem(lastKey(workspaceId));
++    return v ? Number(v) : null;
++  } catch {
++    return null;
++  }
++}
++
++/** When this notebook was first opened here (recorded on first call). */
++export function firstSeenAt(workspaceId: string): number {
++  try {
++    const v = localStorage.getItem(firstSeenKey(workspaceId));
++    if (v) return Number(v);
++    const now = Date.now();
++    localStorage.setItem(firstSeenKey(workspaceId), String(now));
++    return now;
++  } catch {
++    return Date.now();
++  }
++}
++
++function safeName(name: string) {
++  return name.replace(/[\\/:*?"<>|]+/g, '').trim() || 'notebook';
++}
++
++/** Saves every page (not the trash) to "ClassMap Notes backup – <notebook> – <date>.zip". */
++export async function backupNotebook(
++  workspace: Workspace,
++  notebookName: string
++) {
++  const collection = workspace.docCollection;
++  const trashed = new Set(
++    collection.meta.docMetas.filter(m => m.trash).map(m => m.id)
++  );
++  const stores = [];
++  for (const doc of collection.docs.values()) {
++    if (trashed.has(doc.id)) continue;
++    const store = doc.getStore();
++    if (!store.loaded) store.load();
++    await workspace.engine.doc.waitForDocLoaded(doc.id);
++    stores.push(store);
++  }
++  const date = new Date().toISOString().slice(0, 10);
++  await ZipTransformer.exportDocs(
++    collection,
++    getAFFiNEWorkspaceSchema(),
++    stores,
++    `ClassMap Notes backup - ${safeName(notebookName)} - ${date}.zip`
++  );
++  try {
++    localStorage.setItem(lastKey(workspace.id), String(Date.now()));
++  } catch {
++    // storage blocked: the reminder will simply ask again
++  }
++  return stores.length;
++}
++
++/** Asks for a backup file and adds its pages to this notebook. Nothing is deleted. */
++export function restoreNotebook(workspace: Workspace): Promise<number> {
++  return new Promise((resolve, reject) => {
++    const input = document.createElement('input');
++    input.type = 'file';
++    input.accept = '.zip';
++    input.onchange = async () => {
++      const file = input.files?.[0];
++      if (!file) return resolve(0);
++      try {
++        const docs = await ZipTransformer.importDocs(
++          workspace.docCollection,
++          getAFFiNEWorkspaceSchema(),
++          new Blob([file], { type: 'application/zip' })
++        );
++        resolve(docs.filter(Boolean).length);
++      } catch (error) {
++        reject(error);
++      }
++    };
++    input.click();
++  });
++}
+diff --git a/packages/frontend/core/src/components/classmap/classmap-extras.tsx b/packages/frontend/core/src/components/classmap/classmap-extras.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..c51e856d70926490b9344c759061e646211be4ea
+--- /dev/null
++++ b/packages/frontend/core/src/components/classmap/classmap-extras.tsx
+@@ -0,0 +1,118 @@
++// ClassMap Notes: things that run quietly while a notebook is open.
++//  • adds the teacher templates once per notebook
++//  • reminds the teacher to back up every two weeks (a note in the corner, never a pop-up)
++import { notify } from '@affine/component';
++import { useLiveData, useService } from '@toeverything/infra';
++import { useEffect } from 'react';
++
++import { classmapLanguage } from '../../modules/cloud/local-only';
++import { WorkspaceService } from '../../modules/workspace';
++import { backupNotebook, firstSeenAt, lastBackupAt } from './backup';
++import { installClassMapTemplates } from './templates';
++
++const DAY = 24 * 60 * 60 * 1000;
++const REMIND_EVERY = 14 * DAY;
++const snoozeKey = (id: string) => `cm-notes-backup-snooze:${id}`;
++
++const text =
++  classmapLanguage() === 'es'
++    ? {
++        title: 'Guarda una copia de tus notas',
++        never:
++          'Tus notas solo están en este navegador. Descarga una copia por si se borra o cambias de dispositivo.',
++        since: (days: number) =>
++          `Tu última copia es de hace ${days} días. Descarga una nueva para no perder nada.`,
++        now: 'Guardar copia',
++        later: 'Más tarde',
++        done: (n: number) => `Copia guardada (${n} páginas) en tus Descargas.`,
++        failed: 'No se pudo guardar la copia. Inténtalo de nuevo.',
++      }
++    : {
++        title: 'Keep a copy of your notes',
++        never:
++          "Your notes live only in this browser. Download a copy in case it's cleared or you switch devices.",
++        since: (days: number) =>
++          `Your last backup was ${days} days ago. Download a fresh one so nothing gets lost.`,
++        now: 'Back up now',
++        later: 'Later',
++        done: (n: number) => `Backup saved (${n} pages) to your Downloads.`,
++        failed: "The backup couldn't be saved. Please try again.",
++      };
++
++export { text as backupText };
++
++export const ClassMapExtras = () => {
++  const workspace = useService(WorkspaceService).workspace;
++  const name = useLiveData(workspace.name$) ?? 'notebook';
++
++  useEffect(() => {
++    // templates: once per notebook, after its data has loaded
++    let cancelled = false;
++    workspace.engine.doc
++      .waitForDocReady(workspace.id)
++      .then(() => {
++        if (!cancelled) installClassMapTemplates(workspace);
++      })
++      .catch(() => {});
++    return () => {
++      cancelled = true;
++    };
++  }, [workspace]);
++
++  useEffect(() => {
++    const id = workspace.id;
++    const now = Date.now();
++    const last = lastBackupAt(id);
++    const since = last ?? firstSeenAt(id);
++    let snoozed = 0;
++    try {
++      snoozed = Number(localStorage.getItem(snoozeKey(id)) || 0);
++    } catch {
++      // storage blocked
++    }
++    if (now - since < REMIND_EVERY || now < snoozed) return;
++
++    const timer = setTimeout(() => {
++      notify(
++        {
++          title: text.title,
++          message: last
++            ? text.since(Math.floor((now - last) / DAY))
++            : text.never,
++          actions: [
++            {
++              key: 'backup',
++              label: text.now,
++              onClick: async () => {
++                try {
++                  const pages = await backupNotebook(workspace, name);
++                  notify.success({ title: text.done(pages) });
++                } catch {
++                  notify.error({ title: text.failed });
++                }
++              },
++            },
++            {
++              key: 'later',
++              label: text.later,
++              onClick: () => {
++                try {
++                  localStorage.setItem(
++                    snoozeKey(id),
++                    String(Date.now() + 3 * DAY)
++                  );
++                } catch {
++                  // storage blocked
++                }
++              },
++            },
++          ],
++        },
++        { duration: Infinity }
++      );
++    }, 4000);
++    return () => clearTimeout(timer);
++  }, [workspace, name]);
++
++  return null;
++};
+diff --git a/packages/frontend/core/src/components/classmap/templates.ts b/packages/frontend/core/src/components/classmap/templates.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..662793babb1e024d1ef7c727ce46132ad3a78edd
+--- /dev/null
++++ b/packages/frontend/core/src/components/classmap/templates.ts
+@@ -0,0 +1,451 @@
++// ClassMap Notes: teacher templates (lesson plan, weekly planner, sub plan, KWL chart),
++// in English and Spanish. They are added once to each notebook as template pages, in a
++// "Templates" folder, and show up under Template in the sidebar and on every new page.
++import { nanoid, type Store, Text } from '@blocksuite/affine/store';
++import { generateFractionalIndexingKeyBetween } from '@toeverything/infra';
++
++import { classmapLanguage } from '../../modules/cloud/local-only';
++import { DocsService } from '../../modules/doc';
++import { OrganizeService } from '../../modules/organize';
++import type { Workspace } from '../../modules/workspace';
++
++type Line =
++  | ['h2' | 'h3' | 'text' | 'quote', string]
++  | ['bulleted' | 'numbered' | 'todo', string]
++  | ['callout', string, string]
++  | ['table', string[][]]
++  | ['divider'];
++
++interface Template {
++  title: string;
++  lines: Line[];
++}
++
++const blankRows = (cols: number, rows: number) =>
++  Array.from({ length: rows }, () => Array.from({ length: cols }, () => ''));
++
++const EN: { folder: string; templates: Template[] } = {
++  folder: 'Templates',
++  templates: [
++    {
++      title: 'Lesson plan',
++      lines: [
++        ['callout', '📝', 'Fill in what you need and delete the rest.'],
++        [
++          'table',
++          [
++            ['Subject', ''],
++            ['Class / grade', ''],
++            ['Date', ''],
++            ['Length', ''],
++          ],
++        ],
++        ['h2', 'Learning goal'],
++        ['text', 'Students will be able to…'],
++        ['h2', 'Success criteria'],
++        ['bulleted', 'I can…'],
++        ['bulleted', 'I can…'],
++        ['h2', 'Standards'],
++        ['bulleted', ''],
++        ['h2', 'Materials'],
++        ['todo', ''],
++        ['todo', ''],
++        ['h2', 'Lesson steps'],
++        [
++          'table',
++          [
++            ['Time', 'Step', 'What students do'],
++            ['5 min', 'Warm-up', ''],
++            ['15 min', 'Teach and model', ''],
++            ['15 min', 'Practice', ''],
++            ['5 min', 'Exit ticket', ''],
++          ],
++        ],
++        ['h2', 'Differentiation'],
++        ['bulleted', 'Extra support: '],
++        ['bulleted', 'Extension: '],
++        ['bulleted', 'Accommodations: '],
++        ['h2', 'Check for understanding'],
++        ['text', ''],
++        ['h2', 'Reflection'],
++        ['text', 'What worked? What would I change next time?'],
++      ],
++    },
++    {
++      title: 'Weekly planner',
++      lines: [
++        ['text', 'Week of: '],
++        [
++          'table',
++          [
++            ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
++            ['Period 1', '', '', '', '', ''],
++            ['Period 2', '', '', '', '', ''],
++            ['Period 3', '', '', '', '', ''],
++            ['Period 4', '', '', '', '', ''],
++            ['Period 5', '', '', '', '', ''],
++            ['Period 6', '', '', '', '', ''],
++          ],
++        ],
++        ['h2', "This week's priorities"],
++        ['todo', ''],
++        ['todo', ''],
++        ['todo', ''],
++        ['h2', 'Meetings and duties'],
++        ['bulleted', ''],
++        ['h2', 'To prepare or copy'],
++        ['todo', ''],
++        ['h2', 'Notes'],
++        ['text', ''],
++      ],
++    },
++    {
++      title: 'Sub plan',
++      lines: [
++        [
++          'callout',
++          '🖨️',
++          'Print this page for your sub: ••• menu → Export → Print.',
++        ],
++        ['h2', 'Read this first'],
++        ['numbered', ''],
++        ['numbered', ''],
++        ['numbered', ''],
++        [
++          'table',
++          [
++            ['Teacher', ''],
++            ['Room', ''],
++            ['Date', ''],
++            ['Teacher next door (name and room)', ''],
++            ['Office phone', ''],
++          ],
++        ],
++        ['h2', 'Schedule'],
++        [
++          'table',
++          [['Time', 'Class / period', 'Room', 'Notes'], ...blankRows(4, 5)],
++        ],
++        ['h2', 'Plans'],
++        ['h3', 'Period 1'],
++        ['bulleted', 'What to do: '],
++        ['bulleted', 'Materials are: '],
++        ['bulleted', 'When students finish: '],
++        ['h3', 'Period 2'],
++        ['bulleted', 'What to do: '],
++        ['bulleted', 'Materials are: '],
++        ['bulleted', 'When students finish: '],
++        ['h2', 'Students to know'],
++        [
++          'callout',
++          '🔒',
++          'Only what the sub needs: first names, helpers, and who may need extra support. Keep private details for the office.',
++        ],
++        ['bulleted', 'Helpful students: '],
++        ['bulleted', 'May need support: '],
++        ['h2', 'Seating charts'],
++        ['text', 'Print them from ClassMap and attach them to this plan.'],
++        ['h2', 'Procedures'],
++        ['bulleted', 'Attendance: '],
++        ['bulleted', 'Bathroom and hall pass: '],
++        ['bulleted', 'Phones: '],
++        ['bulleted', 'Dismissal: '],
++        ['h2', 'Emergencies'],
++        ['bulleted', 'Fire drill route: '],
++        ['bulleted', 'Lockdown: '],
++        ['bulleted', 'Nurse: '],
++        ['h2', 'End of the day'],
++        [
++          'text',
++          'Please leave a note: what got done, who was absent, and anything I should know.',
++        ],
++      ],
++    },
++    {
++      title: 'KWL chart',
++      lines: [
++        ['text', 'Topic: '],
++        [
++          'table',
++          [
++            ['K: What I know', 'W: What I want to know', 'L: What I learned'],
++            ...blankRows(3, 5),
++          ],
++        ],
++        ['h2', 'Questions to explore later'],
++        ['bulleted', ''],
++      ],
++    },
++  ],
++};
++
++const ES: { folder: string; templates: Template[] } = {
++  folder: 'Plantillas',
++  templates: [
++    {
++      title: 'Plan de clase',
++      lines: [
++        ['callout', '📝', 'Completa lo que necesites y borra el resto.'],
++        [
++          'table',
++          [
++            ['Materia', ''],
++            ['Clase / grado', ''],
++            ['Fecha', ''],
++            ['Duración', ''],
++          ],
++        ],
++        ['h2', 'Objetivo de aprendizaje'],
++        ['text', 'Los estudiantes podrán…'],
++        ['h2', 'Criterios de logro'],
++        ['bulleted', 'Puedo…'],
++        ['bulleted', 'Puedo…'],
++        ['h2', 'Estándares'],
++        ['bulleted', ''],
++        ['h2', 'Materiales'],
++        ['todo', ''],
++        ['todo', ''],
++        ['h2', 'Pasos de la clase'],
++        [
++          'table',
++          [
++            ['Tiempo', 'Paso', 'Qué hacen los estudiantes'],
++            ['5 min', 'Calentamiento', ''],
++            ['15 min', 'Enseñar y modelar', ''],
++            ['15 min', 'Práctica', ''],
++            ['5 min', 'Boleto de salida', ''],
++          ],
++        ],
++        ['h2', 'Diferenciación'],
++        ['bulleted', 'Apoyo adicional: '],
++        ['bulleted', 'Extensión: '],
++        ['bulleted', 'Adaptaciones: '],
++        ['h2', 'Comprobar la comprensión'],
++        ['text', ''],
++        ['h2', 'Reflexión'],
++        ['text', '¿Qué funcionó? ¿Qué cambiaría la próxima vez?'],
++      ],
++    },
++    {
++      title: 'Planificador semanal',
++      lines: [
++        ['text', 'Semana del: '],
++        [
++          'table',
++          [
++            ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'],
++            ['Periodo 1', '', '', '', '', ''],
++            ['Periodo 2', '', '', '', '', ''],
++            ['Periodo 3', '', '', '', '', ''],
++            ['Periodo 4', '', '', '', '', ''],
++            ['Periodo 5', '', '', '', '', ''],
++            ['Periodo 6', '', '', '', '', ''],
++          ],
++        ],
++        ['h2', 'Prioridades de la semana'],
++        ['todo', ''],
++        ['todo', ''],
++        ['todo', ''],
++        ['h2', 'Reuniones y turnos'],
++        ['bulleted', ''],
++        ['h2', 'Para preparar o copiar'],
++        ['todo', ''],
++        ['h2', 'Notas'],
++        ['text', ''],
++      ],
++    },
++    {
++      title: 'Plan para suplente',
++      lines: [
++        [
++          'callout',
++          '🖨️',
++          'Imprime esta página para tu suplente: menú ••• → Export → Print.',
++        ],
++        ['h2', 'Lee esto primero'],
++        ['numbered', ''],
++        ['numbered', ''],
++        ['numbered', ''],
++        [
++          'table',
++          [
++            ['Maestro/a', ''],
++            ['Salón', ''],
++            ['Fecha', ''],
++            ['Maestro/a de al lado (nombre y salón)', ''],
++            ['Teléfono de la oficina', ''],
++          ],
++        ],
++        ['h2', 'Horario'],
++        [
++          'table',
++          [['Hora', 'Clase / periodo', 'Salón', 'Notas'], ...blankRows(4, 5)],
++        ],
++        ['h2', 'Planes'],
++        ['h3', 'Periodo 1'],
++        ['bulleted', 'Qué hacer: '],
++        ['bulleted', 'Los materiales están: '],
++        ['bulleted', 'Cuando terminen: '],
++        ['h3', 'Periodo 2'],
++        ['bulleted', 'Qué hacer: '],
++        ['bulleted', 'Los materiales están: '],
++        ['bulleted', 'Cuando terminen: '],
++        ['h2', 'Estudiantes a tener en cuenta'],
++        [
++          'callout',
++          '🔒',
++          'Solo lo que el suplente necesita: nombres de pila, quién ayuda y quién puede necesitar apoyo. Los datos privados, en la oficina.',
++        ],
++        ['bulleted', 'Estudiantes que ayudan: '],
++        ['bulleted', 'Pueden necesitar apoyo: '],
++        ['h2', 'Planos de asientos'],
++        ['text', 'Imprímelos desde ClassMap y adjúntalos a este plan.'],
++        ['h2', 'Rutinas'],
++        ['bulleted', 'Asistencia: '],
++        ['bulleted', 'Baño y pase de pasillo: '],
++        ['bulleted', 'Teléfonos: '],
++        ['bulleted', 'Salida: '],
++        ['h2', 'Emergencias'],
++        ['bulleted', 'Ruta del simulacro de incendio: '],
++        ['bulleted', 'Cierre de emergencia: '],
++        ['bulleted', 'Enfermería: '],
++        ['h2', 'Al final del día'],
++        [
++          'text',
++          'Por favor deja una nota: qué se hizo, quién faltó y lo que deba saber.',
++        ],
++      ],
++    },
++    {
++      title: 'Tabla KWL',
++      lines: [
++        ['text', 'Tema: '],
++        [
++          'table',
++          [
++            ['K: Lo que sé', 'W: Lo que quiero saber', 'L: Lo que aprendí'],
++            ...blankRows(3, 5),
++          ],
++        ],
++        ['h2', 'Preguntas para explorar después'],
++        ['bulleted', ''],
++      ],
++    },
++  ],
++};
++
++function orders(count: number) {
++  const out: string[] = [];
++  let prev: string | null = null;
++  for (let i = 0; i < count; i++) {
++    prev = generateFractionalIndexingKeyBetween(prev, null);
++    out.push(prev);
++  }
++  return out;
++}
++
++function tableProps(grid: string[][]) {
++  const rowIds = grid.map(() => nanoid());
++  const colIds = grid[0].map(() => nanoid());
++  const rowOrders = orders(rowIds.length);
++  const colOrders = orders(colIds.length);
++  const rows: Record<string, { rowId: string; order: string }> = {};
++  const columns: Record<string, { columnId: string; order: string }> = {};
++  const cells: Record<string, { text: Text }> = {};
++  rowIds.forEach((rowId, r) => {
++    rows[rowId] = { rowId, order: rowOrders[r] };
++  });
++  colIds.forEach((columnId, c) => {
++    columns[columnId] = { columnId, order: colOrders[c] };
++  });
++  rowIds.forEach((rowId, r) =>
++    colIds.forEach((columnId, c) => {
++      cells[`${rowId}:${columnId}`] = { text: new Text(grid[r][c] ?? '') };
++    })
++  );
++  return { rows, columns, cells };
++}
++
++function writeLines(store: Store, noteId: string, lines: Line[]) {
++  for (const line of lines) {
++    switch (line[0]) {
++      case 'h2':
++      case 'h3':
++      case 'text':
++      case 'quote':
++        store.addBlock(
++          'affine:paragraph',
++          { type: line[0], text: new Text(line[1]) },
++          noteId
++        );
++        break;
++      case 'bulleted':
++      case 'numbered':
++      case 'todo':
++        store.addBlock(
++          'affine:list',
++          { type: line[0], text: new Text(line[1]), checked: false },
++          noteId
++        );
++        break;
++      case 'callout': {
++        const calloutId = store.addBlock(
++          'affine:callout',
++          { icon: { type: 'emoji', unicode: line[1] } },
++          noteId
++        );
++        store.addBlock(
++          'affine:paragraph',
++          { type: 'text', text: new Text(line[2]) },
++          calloutId
++        );
++        break;
++      }
++      case 'table':
++        store.addBlock('affine:table', tableProps(line[1]), noteId);
++        break;
++      case 'divider':
++        store.addBlock('affine:divider', {}, noteId);
++        break;
++    }
++  }
++}
++
++const installing = new Set<string>();
++const doneKey = (workspaceId: string) => `cm-notes-templates-v1:${workspaceId}`;
++
++/** Adds the ClassMap templates to this notebook, once. */
++export function installClassMapTemplates(workspace: Workspace) {
++  const id = workspace.id;
++  try {
++    if (localStorage.getItem(doneKey(id)) || installing.has(id)) return;
++  } catch {
++    return;
++  }
++  installing.add(id);
++  try {
++    const set = classmapLanguage() === 'es' ? ES : EN;
++    const docsService = workspace.scope.get(DocsService);
++    const organize = workspace.scope.get(OrganizeService);
++    const root = organize.folderTree.rootFolder;
++    const folderId = root.createFolder(set.folder, root.indexAt('after'));
++    const folder = organize.folderTree.folderNode$(folderId).value;
++    for (const template of set.templates) {
++      const doc = docsService.createDoc({
++        title: template.title,
++        isTemplate: true,
++        docProps: {
++          onStoreLoad: (store, { noteId, paragraphId }) => {
++            const first = store.getBlock(paragraphId);
++            if (first) store.deleteBlock(first.model);
++            writeLines(store, noteId, template.lines);
++          },
++        },
++      });
++      folder?.createLink('doc', doc.id, folder.indexAt('after'));
++    }
++    localStorage.setItem(doneKey(id), String(Date.now()));
++  } finally {
++    installing.delete(id);
++  }
++}
 diff --git a/packages/frontend/core/src/components/root-app-sidebar/index.tsx b/packages/frontend/core/src/components/root-app-sidebar/index.tsx
 index 2e0bddddce9f78f19f29db9d35d298b0385c8725..597ed496159184095996f4611303784a06a0f319 100644
 --- a/packages/frontend/core/src/components/root-app-sidebar/index.tsx
@@ -337,10 +1172,10 @@ index 3a452c89dd3777a36226676c721a790b9c6ed6b6..914b1bdb46688309ac070ca82fd011e1
            className={style.link}
 diff --git a/packages/frontend/core/src/desktop/dialogs/setting/general-setting/about/classmap-about.tsx b/packages/frontend/core/src/desktop/dialogs/setting/general-setting/about/classmap-about.tsx
 new file mode 100644
-index 0000000000000000000000000000000000000000..22afa43b0083fea71a9665807fe04c3c17095532
+index 0000000000000000000000000000000000000000..9f7c1dd432dae3169eb6ceff5aca05ec57bf8f31
 --- /dev/null
 +++ b/packages/frontend/core/src/desktop/dialogs/setting/general-setting/about/classmap-about.tsx
-@@ -0,0 +1,89 @@
+@@ -0,0 +1,100 @@
 +// ClassMap Notes: the About page of the local-only web build.
 +// Says where notes are kept, links back to ClassMap and credits AFFiNE under its MIT licence.
 +import {
@@ -366,6 +1201,7 @@ index 0000000000000000000000000000000000000000..22afa43b0083fea71a9665807fe04c3c
 +        'Todo se guarda solo en este navegador. No se sube nada, no hay cuentas y sigue funcionando sin internet. Si borras los datos de este sitio en el navegador, se borran tus notas, así que exporta las páginas que quieras conservar.',
 +      links: 'Enlaces',
 +      back: 'Volver a ClassMap',
++      guide: 'Guía para maestros',
 +      licence: 'Licencia de código abierto',
 +      credit: 'Créditos',
 +      creditDesc:
@@ -380,6 +1216,7 @@ index 0000000000000000000000000000000000000000..22afa43b0083fea71a9665807fe04c3c
 +        "Everything is saved in this browser only. Nothing is uploaded, there are no accounts, and it keeps working without internet. Clearing this site's data in the browser deletes your notes, so export the pages you want to keep.",
 +      links: 'Links',
 +      back: 'Back to ClassMap',
++      guide: 'Guide for teachers',
 +      licence: 'Open-source licence',
 +      credit: 'Credits',
 +      creditDesc:
@@ -413,6 +1250,15 @@ index 0000000000000000000000000000000000000000..22afa43b0083fea71a9665807fe04c3c
 +      <SettingWrapper title={text.links}>
 +        <a className={styles.link} href="/">
 +          {text.back}
++        </a>
++        <a
++          className={styles.link}
++          href="/guides/classmap-notes/"
++          target="_blank"
++          rel="noreferrer"
++        >
++          {text.guide}
++          <OpenInNewIcon className="icon" />
 +        </a>
 +        <a
 +          className={styles.link}
@@ -560,18 +1406,33 @@ index fc2672ac639baa45d2f08a5e11d88fdaead61493..206ef111caea7aadd9490e1b0882841d
          <Suspense>
            <UserInfo
 diff --git a/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/index.tsx b/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/index.tsx
-index 51c0f50d5d0d5d1733393c44086944aaa16373e5..0d511092d16d6f5731d267038b2b7cb0b4c678c3 100644
+index 51c0f50d5d0d5d1733393c44086944aaa16373e5..71f0b45952aae65026ffeac4b07d639378b54b8a 100644
 --- a/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/index.tsx
 +++ b/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/index.tsx
-@@ -25,6 +25,7 @@ import { MembersPanel } from './members';
+@@ -25,6 +25,8 @@ import { MembersPanel } from './members';
  import { WorkspaceSettingDetail } from './preference';
  import { WorkspaceSettingProperties } from './properties';
  import { WorkspaceSettingStorage } from './storage';
++import { ClassMapBackupPanel } from '../../../../components/classmap/backup-panel';
 +import { LOCAL_ONLY } from '../../../../modules/cloud/local-only';
  
  export const WorkspaceSetting = ({
    activeTab,
-@@ -81,59 +82,74 @@ export const useWorkspaceSettingList = (): SettingSidebarItem[] => {
+@@ -52,7 +54,12 @@ export const WorkspaceSetting = ({
+     case 'workspace:billing':
+       return <WorkspaceSettingBilling />;
+     case 'workspace:storage':
+-      return <WorkspaceSettingStorage onCloseSetting={onCloseSetting} />;
++      // ClassMap Notes: backups instead of cloud storage
++      return LOCAL_ONLY ? (
++        <ClassMapBackupPanel />
++      ) : (
++        <WorkspaceSettingStorage onCloseSetting={onCloseSetting} />
++      );
+     case 'workspace:license':
+       return <WorkspaceSettingLicense onCloseSetting={onCloseSetting} />;
+     case 'workspace:integrations':
+@@ -81,59 +88,73 @@ export const useWorkspaceSettingList = (): SettingSidebarItem[] => {
      !isSelfhosted && information?.isTeam && information?.isOwner;
    const showLicense = information?.isOwner && isSelfhosted;
    const items = useMemo<SettingSidebarItem[]>(() => {
@@ -682,7 +1543,7 @@ index 51c0f50d5d0d5d1733393c44086944aaa16373e5..0d511092d16d6f5731d267038b2b7cb0
 +          testId: 'workspace-setting:license',
 +        },
 +      ]
-+        // ClassMap Notes: members, integrations, AI embedding and cloud storage all need a server
++        // ClassMap Notes: members, integrations and AI embedding all need a server
 +        .filter(
 +          item =>
 +            !LOCAL_ONLY ||
@@ -691,7 +1552,6 @@ index 51c0f50d5d0d5d1733393c44086944aaa16373e5..0d511092d16d6f5731d267038b2b7cb0
 +              'workspace:members',
 +              'workspace:integrations',
 +              'workspace:embedding',
-+              'workspace:storage', // only shows cloud storage use
 +            ].includes(item.key)
 +        )
 +        .filter((item): item is SettingSidebarItem => !!item)
@@ -774,18 +1634,24 @@ index 5ab599e341c9d9d9ebb788c5d8109bec23fe98eb..13b7d47f72fb5f74c1b9e971bec6f767
        ) : null}
  
 diff --git a/packages/frontend/core/src/desktop/pages/workspace/layouts/workspace-layout.tsx b/packages/frontend/core/src/desktop/pages/workspace/layouts/workspace-layout.tsx
-index 28c50bb8b91355ade333690e0338b61373dc3aef..07f2141a3b27368b3f310bcf539894d9a977fa84 100644
+index 28c50bb8b91355ade333690e0338b61373dc3aef..3961ca02588688facd7576b693372d2eeb96a54e 100644
 --- a/packages/frontend/core/src/desktop/pages/workspace/layouts/workspace-layout.tsx
 +++ b/packages/frontend/core/src/desktop/pages/workspace/layouts/workspace-layout.tsx
-@@ -4,6 +4,7 @@ import { useResponsiveSidebar } from '@affine/core/components/hooks/use-responsi
+@@ -4,6 +4,8 @@ import { useResponsiveSidebar } from '@affine/core/components/hooks/use-responsi
  import { SWRConfigProvider } from '@affine/core/components/providers/swr-config-provider';
  import { WorkspaceSideEffects } from '@affine/core/components/providers/workspace-side-effects';
  import { AIIsland } from '@affine/core/desktop/components/ai-island';
++import { ClassMapExtras } from '@affine/core/components/classmap/classmap-extras';
 +import { LOCAL_ONLY } from '@affine/core/modules/cloud/local-only';
  import { AppContainer } from '@affine/core/desktop/components/app-container';
  import { DocumentTitle } from '@affine/core/desktop/components/document-title';
  import { WorkspaceDialogs } from '@affine/core/desktop/dialogs';
-@@ -34,7 +35,7 @@ export const WorkspaceLayout = function WorkspaceLayout({
+@@ -30,11 +32,12 @@ export const WorkspaceLayout = function WorkspaceLayout({
+       <WorkspaceSideEffects />
+       <PeekViewManagerModal />
+       <DocumentTitle />
++      {LOCAL_ONLY ? <ClassMapExtras /> : null}
+ 
        <WorkspaceLayoutInner>{children}</WorkspaceLayoutInner>
        {/* should show after workspace loaded */}
        {/* FIXME: wait for better ai, <WorkspaceAIOnboarding /> */}
@@ -1079,7 +1945,7 @@ index 8e5188b9cc73b0b498ad0c8f36af4caef7379af0..93989b0ace6f2a6fb0c4a6c058ffc2a0
  
  /**
 diff --git a/packages/frontend/core/src/utils/first-app-data.ts b/packages/frontend/core/src/utils/first-app-data.ts
-index a875cfe9cca59acd9c54d7375b1b21a45c821dfe..615440ec1e6d31434ab8c4f2d6932ebe3e937fc1 100644
+index a875cfe9cca59acd9c54d7375b1b21a45c821dfe..0c8ba05b5123824ea2dbfdb3345b93b35dc50f25 100644
 --- a/packages/frontend/core/src/utils/first-app-data.ts
 +++ b/packages/frontend/core/src/utils/first-app-data.ts
 @@ -4,8 +4,10 @@ import '../blocksuite/block-suite-editor';
@@ -1093,7 +1959,7 @@ index a875cfe9cca59acd9c54d7375b1b21a45c821dfe..615440ec1e6d31434ab8c4f2d6932ebe
  import { DocsService } from '../modules/doc';
  import { OrganizeService } from '../modules/organize';
  import {
-@@ -65,6 +67,108 @@ export async function buildShowcaseWorkspace(
+@@ -65,6 +67,116 @@ export async function buildShowcaseWorkspace(
    return { meta, defaultDocId: defaultDoc?.id };
  }
  
@@ -1127,10 +1993,14 @@ index a875cfe9cca59acd9c54d7375b1b21a45c821dfe..615440ec1e6d31434ab8c4f2d6932ebe
 +            'bulleted',
 +            'Diarios te da una página para cada día, útil para notas de clase.',
 +          ],
++          [
++            'bulleted',
++            'La carpeta Plantillas tiene un plan de clase, un planificador semanal, un plan para suplente y una tabla KWL. Para empezar una página con una, usa Plantilla en la barra lateral.',
++          ],
 +          ['h2', 'Guarda una copia'],
 +          [
 +            'text',
-+            'El navegador puede borrar sus datos. Exporta de vez en cuando las páginas importantes (menú ••• → Export).',
++            'El navegador puede borrar sus datos. Guarda una copia de vez en cuando: Configuración → Almacenamiento → Guardar copia de todo. Te lo recordaremos cada dos semanas.',
 +          ],
 +        ],
 +      }
@@ -1157,10 +2027,14 @@ index a875cfe9cca59acd9c54d7375b1b21a45c821dfe..615440ec1e6d31434ab8c4f2d6932ebe
 +            'bulleted',
 +            'Journals give you a page for each day, handy for lesson notes.',
 +          ],
++          [
++            'bulleted',
++            'The Templates folder has a lesson plan, weekly planner, sub plan and KWL chart. To start a page from one, use Template in the sidebar.',
++          ],
 +          ['h2', 'Keep a copy'],
 +          [
 +            'text',
-+            'Browsers can clear their storage. Now and then, export the pages that matter (••• menu → Export).',
++            'Browsers can clear their storage. Now and then, save a copy: Settings → Storage → Back up everything. We remind you every two weeks.',
 +          ],
 +        ],
 +      };
@@ -1202,7 +2076,7 @@ index a875cfe9cca59acd9c54d7375b1b21a45c821dfe..615440ec1e6d31434ab8c4f2d6932ebe
  const logger = new DebugLogger('createFirstAppData');
  
  let firstAppDataPromise:
-@@ -83,10 +187,14 @@ export function createFirstAppData(workspacesService: WorkspacesService) {
+@@ -83,10 +195,14 @@ export function createFirstAppData(workspacesService: WorkspacesService) {
      return;
    }
  

@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 
 const BASE = process.argv[2] || 'http://localhost:8788';
 const b = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
-const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } });
+const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, locale: 'en-US', acceptDownloads: true });
 // report every request the CSP blocks, whatever its kind (fetch, image, font, frame…)
 await ctx.addInitScript(() => document.addEventListener('securitypolicyviolation', e =>
   console.warn('Refused to load ' + e.blockedURI + ' (' + e.violatedDirective + ')')));
@@ -29,6 +29,8 @@ await p.goto(BASE + '/notes/');
 await p.waitForURL(/\/notes\/workspace\//, { timeout: 90000 });
 await p.waitForSelector('affine-page-root, .affine-page-root, [data-block-id]');
 check(true, 'opens at /notes in a local notebook');
+await p.waitForTimeout(3000);
+check((await p.getByText('Templates', { exact: true }).count()) > 0, 'teacher templates are added to the notebook');
 
 // 2. a typed page survives a reload
 const word = 'Gate' + Date.now();
@@ -52,7 +54,18 @@ await p.mouse.up();
 await p.waitForTimeout(1500);
 check((await p.locator('edgeless-toolbar-widget, .edgeless-toolbar-container, affine-edgeless-root').count()) > 0, 'whiteboard opens');
 
-// 4. offline after the first visit
+// 4. a full backup downloads
+await p.locator('[data-testid="slider-bar-workspace-setting-button"]').click();
+await p.waitForTimeout(800);
+await p.getByText('Storage', { exact: true }).click();
+const download = p.waitForEvent('download', { timeout: 60000 });
+await p.locator('[data-testid="cm-backup-button"]').click();
+check(/^ClassMap Notes backup/.test((await download).suggestedFilename()), 'Back up everything downloads a backup file');
+await p.keyboard.press('Escape');
+await p.goto(docUrl);
+await p.waitForTimeout(4000);
+
+// 5. offline after the first visit
 await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 120000 });
 await p.waitForTimeout(5000);
 await ctx.setOffline(true);

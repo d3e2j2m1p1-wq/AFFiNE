@@ -24,7 +24,7 @@ jobs:
       SENTRYCLI_SKIP_DOWNLOAD: '1'
       HUSKY: '0'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0 # the build reads the commit, and the patch is applied with 3-way merge
 
@@ -39,7 +39,7 @@ jobs:
           node classmap/rebrand.mjs
           git commit -qam "ClassMap Notes build changes" --no-verify
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version-file: '.nvmrc'
 

@@ -5,6 +5,7 @@
 {
   "name": "classmap-notes",
   "compatibility_date": "2026-10-01",
+  "workers_dev": false, // only reachable at classmap.dev/notes, no second workers.dev address
   "assets": {
     "directory": "./site",
     "not_found_handling": "single-page-application"

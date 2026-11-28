@@ -170,6 +170,7 @@
   --affine-v2-tableOfContent-background: var(--cm-surface);
   --affine-v2-edgeless-note-white: var(--cm-surface);
   --affine-note-background-white: var(--cm-surface);
+  --affine-v2-block-callout-background-grey: #FCEFD3; /* callouts look like ClassMap's notes */
 }
 
 /* Dark: deep teal, the night version of the paper look */
@@ -282,6 +283,7 @@
   --affine-v2-tableOfContent-background: var(--cm-surface);
   --affine-v2-edgeless-note-white: var(--cm-surface2);
   --affine-note-background-white: var(--cm-surface2);
+  --affine-v2-block-callout-background-grey: #463410;
 }
 
 /* ── Layer 2: shared pieces ── */
@@ -484,4 +486,13 @@ div[data-show-switch] button[data-variant='secondary'] {
   border: 2px solid var(--cm-ink) !important;
   border-radius: 10px !important;
   font-weight: 800 !important;
+}
+
+/* Notices in the corner (backup reminder, saved, errors): paper cards */
+[data-sonner-toast] {
+  border: 2px solid var(--cm-line) !important;
+  border-radius: 14px !important;
+  box-shadow: 3px 3px 0 var(--cm-pop) !important;
+  background: var(--cm-surface) !important;
+  font-family: var(--cm-font);
 }
