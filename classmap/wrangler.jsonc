@@ -1,0 +1,15 @@
+// ClassMap Notes — a files-only Cloudflare Worker that serves classmap.dev/notes.
+// It runs no code: every request is a static file (free and unlimited on Cloudflare).
+// Any /notes/… address that isn't a file gets index.html, so links inside the app work on reload.
+// The route below takes priority over the main ClassMap worker for /notes only.
+{
+  "name": "classmap-notes",
+  "compatibility_date": "2026-10-01",
+  "assets": {
+    "directory": "./site",
+    "not_found_handling": "single-page-application"
+  },
+  "routes": [
+    { "pattern": "classmap.dev/notes*", "zone_name": "classmap.dev" }
+  ]
+}

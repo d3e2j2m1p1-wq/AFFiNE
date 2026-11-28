@@ -1,0 +1,1251 @@
+diff --git a/blocksuite/affine/blocks/embed/src/embed-youtube-block/embed-youtube-block.ts b/blocksuite/affine/blocks/embed/src/embed-youtube-block/embed-youtube-block.ts
+index 72fa417ac9240da9499db059949d499c1b336336..30b0567d84aa2d8bf585548ca3b7905e3ef577d5 100644
+--- a/blocksuite/affine/blocks/embed/src/embed-youtube-block/embed-youtube-block.ts
++++ b/blocksuite/affine/blocks/embed/src/embed-youtube-block/embed-youtube-block.ts
+@@ -135,7 +135,8 @@ export class EmbedYoutubeBlockComponent extends EmbedBlockComponent<
+                         <iframe
+                           id="ytplayer"
+                           type="text/html"
+-                          src=${`https://www.youtube.com/embed/${videoId}`}
++                          src=${`https://www.youtube-nocookie.com/embed/${videoId}`}
++                          referrerpolicy="strict-origin"
+                           frameborder="0"
+                           allow="fullscreen; autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+                           sandbox="allow-scripts allow-same-origin allow-presentation"
+diff --git a/blocksuite/affine/components/src/toolbar/styles.ts b/blocksuite/affine/components/src/toolbar/styles.ts
+index c0d378d74a90da911d51d4ea9c0dc7a48b2324ff..b97b69f02e956eb466c1ba540c7c58147d0a0afd 100644
+--- a/blocksuite/affine/components/src/toolbar/styles.ts
++++ b/blocksuite/affine/components/src/toolbar/styles.ts
+@@ -25,7 +25,11 @@ const toolbarColorKeys: Array<keyof AffineCssVariables> = [
+ export const lightToolbarStyles = (selector: string) => `
+   ${selector}[data-app-theme='light'] {
+     ${toolbarColorKeys
+-      .map(key => `${key}: ${unsafeCSS(combinedLightCssVariables[key])};`)
++      .map(
++        // ClassMap Notes: a skin can recolour toolbars with --cm-light<variable name>
++        key =>
++          `${key}: var(--cm-light${key}, ${unsafeCSS(combinedLightCssVariables[key])});`
++      )
+       .join('\n')}
+   }
+ `;
+@@ -33,7 +37,10 @@ export const lightToolbarStyles = (selector: string) => `
+ export const darkToolbarStyles = (selector: string) => `
+   ${selector}[data-app-theme='dark'] {
+     ${toolbarColorKeys
+-      .map(key => `${key}: ${unsafeCSS(combinedDarkCssVariables[key])};`)
++      .map(
++        key =>
++          `${key}: var(--cm-dark${key}, ${unsafeCSS(combinedDarkCssVariables[key])});`
++      )
+       .join('\n')}
+   }
+ `;
+diff --git a/blocksuite/affine/model/src/themes/default.ts b/blocksuite/affine/model/src/themes/default.ts
+index 3b358521a12074f4963dbb8f61d97f8163ed819d..13cfec9ff792daf7cb11fad304b6992f91ee8dd1 100644
+--- a/blocksuite/affine/model/src/themes/default.ts
++++ b/blocksuite/affine/model/src/themes/default.ts
+@@ -45,7 +45,8 @@ const NoteBackgroundColorMap = {
+   Blue: getColorByKey('edgeless/note/blue'),
+   Purple: getColorByKey('edgeless/note/purple'),
+   Magenta: getColorByKey('edgeless/note/magenta'),
+-  White: getColorByKey('edgeless/note/white'),
++  // ClassMap Notes: the default whiteboard note is ClassMap paper (cream by day, deep teal at night)
++  White: { dark: '#0E434D', light: '#FFFDF7' },
+   Transparent: Transparent,
+ } as const;
+ 
+diff --git a/packages/frontend/apps/web/src/app.tsx b/packages/frontend/apps/web/src/app.tsx
+index 289fc4577168fa37821fee6313356109f5123326..bcfeb37fb922a2a4f9bbe81833d300f7fa658321 100644
+--- a/packages/frontend/apps/web/src/app.tsx
++++ b/packages/frontend/apps/web/src/app.tsx
+@@ -53,6 +53,10 @@ window.addEventListener('blur', () => {
+   storeManagerClient.pause();
+ });
+ 
++// ClassMap Notes: notebooks live only in this browser, so ask it to keep them
++// even when the device runs low on space
++navigator.storage?.persist?.().catch(() => {});
++
+ const framework = new Framework();
+ configureCommonModules(framework);
+ configureBrowserWorkbenchModule(framework);
+diff --git a/packages/frontend/core/src/blocksuite/block-suite-header/menu/index.tsx b/packages/frontend/core/src/blocksuite/block-suite-header/menu/index.tsx
+index 9437bda07c7c7083e913b1ab3db86f85c7887d08..07885bc5815a2f31835eb15e6fe2bf93872f7c66 100644
+--- a/packages/frontend/core/src/blocksuite/block-suite-header/menu/index.tsx
++++ b/packages/frontend/core/src/blocksuite/block-suite-header/menu/index.tsx
+@@ -49,6 +49,7 @@ import { useCallback, useState } from 'react';
+ import { HeaderDropDownButton } from '../../../components/pure/header-drop-down-button';
+ import { useFavorite } from '../favorite';
+ import { HistoryTipsModal } from './history-tips-modal';
++import { LOCAL_ONLY } from '../../../modules/cloud/local-only';
+ import { shareMenu } from './style.css';
+ 
+ type PageMenuProps = {
+@@ -419,13 +420,16 @@ const PageHeaderMenuItem = ({
+           {t['com.affine.header.option.view-frame']()}
+         </MenuItem>
+       )}
+-      <MenuItem
+-        prefixIcon={<HistoryIcon />}
+-        data-testid="editor-option-menu-history"
+-        onSelect={openHistoryModal}
+-      >
+-        {t['com.affine.history.view-history-version']()}
+-      </MenuItem>
++      {/* ClassMap Notes: version history is kept by AFFiNE's server only */}
++      {LOCAL_ONLY ? null : (
++        <MenuItem
++          prefixIcon={<HistoryIcon />}
++          data-testid="editor-option-menu-history"
++          onSelect={openHistoryModal}
++        >
++          {t['com.affine.history.view-history-version']()}
++        </MenuItem>
++      )}
+       <MenuSeparator />
+       {!isJournal && (
+         <MenuItem
+diff --git a/packages/frontend/core/src/blocksuite/view-extensions/link-preview-service/link-preview-service.ts b/packages/frontend/core/src/blocksuite/view-extensions/link-preview-service/link-preview-service.ts
+index 5c94c37ef11715127c93e5a41cf370604ccff6cf..220153d4e5b7f4a0c452720ffdd6f73f0da618ef 100644
+--- a/packages/frontend/core/src/blocksuite/view-extensions/link-preview-service/link-preview-service.ts
++++ b/packages/frontend/core/src/blocksuite/view-extensions/link-preview-service/link-preview-service.ts
+@@ -6,8 +6,10 @@ import {
+ } from '@blocksuite/affine/shared/services';
+ import { type ExtensionType } from '@blocksuite/affine/store';
+ import type { Container } from '@blocksuite/global/di';
++import { SlashMenuConfigIdentifier } from '@blocksuite/affine/widgets/slash-menu';
+ import type { FrameworkProvider } from '@toeverything/infra';
+ 
++import { LOCAL_ONLY } from '../../../modules/cloud/local-only';
+ import { ServerService } from '../../../modules/cloud/services/server';
+ 
+ const LINK_PREVIEW_PATH = '/api/worker/link-preview';
+@@ -45,10 +47,10 @@ export function patchLinkPreviewService(
+   framework: FrameworkProvider
+ ): ExtensionType {
+   const server = framework.get(ServerService).server;
+-  const linkPreviewUrl = resolveLinkPreviewEndpoint(
+-    BUILD_CONFIG.linkPreviewUrl,
+-    server.baseUrl
+-  );
++  // ClassMap Notes: link previews would send the pasted address to a server, so there are none
++  const linkPreviewUrl = LOCAL_ONLY
++    ? null
++    : resolveLinkPreviewEndpoint(BUILD_CONFIG.linkPreviewUrl, server.baseUrl);
+ 
+   return {
+     setup: (di: Container) => {
+@@ -58,6 +60,15 @@ export function patchLinkPreviewService(
+           provider.get(LinkPreviewCacheIdentifier)
+         );
+       });
++      // ClassMap Notes: of the web embeds, only YouTube (privacy-enhanced player) is allowed;
++      // the others would load from sites the Content-Security-Policy blocks, so hide them
++      if (LOCAL_ONLY) {
++        for (const name of ['loom', 'figma', 'github', 'iframe']) {
++          di.override(SlashMenuConfigIdentifier(`affine:embed-${name}`), {
++            items: [],
++          });
++        }
++      }
+     },
+   };
+ }
+diff --git a/packages/frontend/core/src/components/root-app-sidebar/index.tsx b/packages/frontend/core/src/components/root-app-sidebar/index.tsx
+index 2e0bddddce9f78f19f29db9d35d298b0385c8725..597ed496159184095996f4611303784a06a0f319 100644
+--- a/packages/frontend/core/src/components/root-app-sidebar/index.tsx
++++ b/packages/frontend/core/src/components/root-app-sidebar/index.tsx
+@@ -21,6 +21,7 @@ import type { Store } from '@blocksuite/affine/store';
+ import {
+   AiOutlineIcon,
+   AllDocsIcon,
++  HomeIcon,
+   ImportIcon,
+   JournalIcon,
+   SettingsIcon,
+@@ -54,6 +55,7 @@ import { TemplateDocEntrance } from './template-doc-entrance';
+ import { TrashButton } from './trash-button';
+ import { UpdaterButton } from './updater-button';
+ import UserInfo from './user-info';
++import { LOCAL_ONLY } from '../../modules/cloud/local-only';
+ 
+ export type RootAppSidebarProps = {
+   isPublicWorkspace: boolean;
+@@ -193,14 +195,14 @@ export const RootAppSidebar = memo((): ReactElement => {
+         <div className={workspaceAndUserWrapper}>
+           <div className={workspaceWrapper}>
+             <WorkspaceNavigator
+-              showEnableCloudButton
+-              showSyncStatus
++              showEnableCloudButton={!LOCAL_ONLY}
++              showSyncStatus={!LOCAL_ONLY}
+               open={workspaceSelectorOpen}
+               onOpenChange={onWorkspaceSelectorOpenChange}
+               dense
+             />
+           </div>
+-          <UserInfo />
++          {LOCAL_ONLY ? null : <UserInfo />}
+         </div>
+         <div className={quickSearchAndNewPage}>
+           <QuickSearchInput
+@@ -244,18 +246,31 @@ export const RootAppSidebar = memo((): ReactElement => {
+           >
+             <span data-testid="import-modal-trigger">{t['Import']()}</span>
+           </MenuItem>
+-          <InviteMembersButton />
++          {LOCAL_ONLY ? null : <InviteMembersButton />}
+           <TemplateDocEntrance />
+-          <ExternalMenuLinkItem
+-            href="https://affine.pro/blog?tag=Release+Note"
+-            icon={<JournalIcon />}
+-            label={t['com.affine.app-sidebar.learn-more']()}
+-          />
++          {LOCAL_ONLY ? (
++            // ClassMap Notes: back to the rest of ClassMap (opens in a new tab)
++            <ExternalMenuLinkItem
++              href="/"
++              icon={<HomeIcon />}
++              label="ClassMap"
++            />
++          ) : (
++            <ExternalMenuLinkItem
++              href="https://affine.pro/blog?tag=Release+Note"
++              icon={<JournalIcon />}
++              label={t['com.affine.app-sidebar.learn-more']()}
++            />
++          )}
+         </CollapsibleSection>
+       </SidebarScrollableContainer>
+       <SidebarContainer className={bottomContainer}>
+         <SidebarAudioPlayer />
+-        {BUILD_CONFIG.isElectron ? <UpdaterButton /> : <AppDownloadButton />}
++        {BUILD_CONFIG.isElectron ? (
++          <UpdaterButton />
++        ) : LOCAL_ONLY ? null : (
++          <AppDownloadButton />
++        )}
+       </SidebarContainer>
+     </AppSidebar>
+   );
+diff --git a/packages/frontend/core/src/components/top-tip.tsx b/packages/frontend/core/src/components/top-tip.tsx
+index 98b1dbec8744fcb5bf8ae37d5e9245ce5fa64d3c..bc049866288743268803af1df007ebce4b640e67 100644
+--- a/packages/frontend/core/src/components/top-tip.tsx
++++ b/packages/frontend/core/src/components/top-tip.tsx
+@@ -6,6 +6,7 @@ import { useCallback, useState } from 'react';
+ import { useEnableCloud } from '../components/hooks/affine/use-enable-cloud';
+ import { AuthService } from '../modules/cloud';
+ import { GlobalDialogService } from '../modules/dialogs';
++import { LOCAL_ONLY } from '../modules/cloud/local-only';
+ import type { Workspace } from '../modules/workspace';
+ 
+ const minimumChromeVersion = 106;
+@@ -75,6 +76,7 @@ export const TopTip = ({
+ 
+   if (
+     !BUILD_CONFIG.isElectron &&
++    !LOCAL_ONLY &&
+     showLocalDemoTips &&
+     workspace.flavour === 'local'
+   ) {
+diff --git a/packages/frontend/core/src/components/workspace-selector/user-with-workspace-list/workspace-list/index.tsx b/packages/frontend/core/src/components/workspace-selector/user-with-workspace-list/workspace-list/index.tsx
+index 44f589be54f49c1537dd609dba53bd454ed45802..b2664943142ff41ce399cba39a8297965c65ff31 100644
+--- a/packages/frontend/core/src/components/workspace-selector/user-with-workspace-list/workspace-list/index.tsx
++++ b/packages/frontend/core/src/components/workspace-selector/user-with-workspace-list/workspace-list/index.tsx
+@@ -34,6 +34,7 @@ import { useCallback, useMemo } from 'react';
+ import { WorkspaceCard } from '../../workspace-card';
+ import { AddServer } from '../add-server';
+ import * as styles from './index.css';
++import { LOCAL_ONLY } from '../../../../modules/cloud/local-only';
+ 
+ interface WorkspaceModalProps {
+   workspaces: WorkspaceMetadata[];
+@@ -286,6 +287,19 @@ export const AFFiNEWorkspaceList = ({
+     [onClickWorkspace, onEventEnd]
+   );
+ 
++  // ClassMap Notes: only notebooks on this device; no cloud or self-hosted servers
++  if (LOCAL_ONLY) {
++    return (
++      <>
++        <LocalWorkspaces
++          workspaces={localWorkspaces}
++          onClickWorkspace={handleClickWorkspace}
++        />
++        <Divider size="thinner" />
++      </>
++    );
++  }
++
+   return (
+     <>
+       {/* 1. affine-cloud */}
+diff --git a/packages/frontend/core/src/desktop/components/document-title/index.tsx b/packages/frontend/core/src/desktop/components/document-title/index.tsx
+index 7b229862f17d43df242cf7a4321fb92ed6a1601d..9c2fe328ad59493837e88c280ade2b3a24679b8f 100644
+--- a/packages/frontend/core/src/desktop/components/document-title/index.tsx
++++ b/packages/frontend/core/src/desktop/components/document-title/index.tsx
+@@ -3,6 +3,10 @@ import { WorkbenchService } from '@affine/core/modules/workbench';
+ import { useLiveData, useService } from '@toeverything/infra';
+ import { useEffect } from 'react';
+ 
++import { LOCAL_ONLY } from '../../../modules/cloud/local-only';
++
++const APP_NAME = LOCAL_ONLY ? 'ClassMap Notes' : 'AFFiNE';
++
+ export const DocumentTitle = () => {
+   const notificationCountService = useService(NotificationCountService);
+   const notificationCount = useLiveData(notificationCountService.count$);
+@@ -12,10 +16,11 @@ export const DocumentTitle = () => {
+ 
+   useEffect(() => {
+     const prefix = notificationCount > 0 ? `(${notificationCount}) ` : '';
+-    document.title = prefix + (viewTitle ? `${viewTitle} · AFFiNE` : 'AFFiNE');
++    document.title =
++      prefix + (viewTitle ? `${viewTitle} · ${APP_NAME}` : APP_NAME);
+ 
+     return () => {
+-      document.title = 'AFFiNE';
++      document.title = APP_NAME;
+     };
+   }, [notificationCount, viewTitle]);
+ 
+diff --git a/packages/frontend/core/src/desktop/dialogs/import/index.tsx b/packages/frontend/core/src/desktop/dialogs/import/index.tsx
+index 3a452c89dd3777a36226676c721a790b9c6ed6b6..914b1bdb46688309ac070ca82fd011e1606a5bb5 100644
+--- a/packages/frontend/core/src/desktop/dialogs/import/index.tsx
++++ b/packages/frontend/core/src/desktop/dialogs/import/index.tsx
+@@ -61,6 +61,7 @@ import {
+ } from 'react';
+ 
+ import { importFilesAsDocs } from './file-import';
++import { LOCAL_ONLY } from '../../../modules/cloud/local-only';
+ import * as style from './styles.css';
+ 
+ const logger = new DebugLogger('import');
+@@ -505,7 +506,11 @@ const ImportOptions = ({
+           }
+         )}
+       </div>
+-      <div className={style.importModalTip}>
++      {/* ClassMap Notes: no link to AFFiNE's Discord */}
++      <div
++        className={style.importModalTip}
++        style={LOCAL_ONLY ? { display: 'none' } : undefined}
++      >
+         {t['com.affine.import.modal.tip']()}{' '}
+         <a
+           className={style.link}
+diff --git a/packages/frontend/core/src/desktop/dialogs/setting/general-setting/about/classmap-about.tsx b/packages/frontend/core/src/desktop/dialogs/setting/general-setting/about/classmap-about.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..22afa43b0083fea71a9665807fe04c3c17095532
+--- /dev/null
++++ b/packages/frontend/core/src/desktop/dialogs/setting/general-setting/about/classmap-about.tsx
+@@ -0,0 +1,89 @@
++// ClassMap Notes: the About page of the local-only web build.
++// Says where notes are kept, links back to ClassMap and credits AFFiNE under its MIT licence.
++import {
++  SettingHeader,
++  SettingRow,
++  SettingWrapper,
++} from '@affine/component/setting-components';
++import { OpenInNewIcon } from '@blocksuite/icons/rc';
++
++import { classmapLanguage } from '../../../../../modules/cloud/local-only';
++import * as styles from './style.css';
++
++const es = classmapLanguage() === 'es';
++
++const text = es
++  ? {
++      title: 'Acerca de ClassMap Notes',
++      subtitle:
++        'Notas de planificación y una pizarra para la clase, parte de ClassMap.',
++      version: 'Versión',
++      device: 'Tus notas se quedan en este dispositivo',
++      deviceDesc:
++        'Todo se guarda solo en este navegador. No se sube nada, no hay cuentas y sigue funcionando sin internet. Si borras los datos de este sitio en el navegador, se borran tus notas, así que exporta las páginas que quieras conservar.',
++      links: 'Enlaces',
++      back: 'Volver a ClassMap',
++      licence: 'Licencia de código abierto',
++      credit: 'Créditos',
++      creditDesc:
++        'ClassMap Notes está hecho con AFFiNE, software de código abierto de Toeverything, bajo la licencia MIT. AFFiNE es una marca de Toeverything; ClassMap Notes no está hecho ni respaldado por ellos.',
++    }
++  : {
++      title: 'About ClassMap Notes',
++      subtitle: 'Planning notes and a class whiteboard, part of ClassMap.',
++      version: 'Version',
++      device: 'Your notes stay on this device',
++      deviceDesc:
++        "Everything is saved in this browser only. Nothing is uploaded, there are no accounts, and it keeps working without internet. Clearing this site's data in the browser deletes your notes, so export the pages you want to keep.",
++      links: 'Links',
++      back: 'Back to ClassMap',
++      licence: 'Open-source licence',
++      credit: 'Credits',
++      creditDesc:
++        'ClassMap Notes is built on AFFiNE, open-source software by Toeverything, used under the MIT licence. AFFiNE is a trademark of Toeverything; ClassMap Notes is not made or endorsed by them.',
++    };
++
++export const ClassMapAbout = () => {
++  return (
++    <>
++      <SettingHeader
++        title={text.title}
++        subtitle={text.subtitle}
++        data-testid="about-title"
++      />
++      <SettingWrapper title={text.version}>
++        <SettingRow
++          name="ClassMap Notes"
++          desc={BUILD_CONFIG.appVersion}
++          className={styles.appImageRow}
++        >
++          <img
++            src="/notes/brand/icon-192.png"
++            alt=""
++            width={56}
++            height={56}
++            style={{ borderRadius: 14 }}
++          />
++        </SettingRow>
++        <SettingRow name={text.device} desc={text.deviceDesc} />
++      </SettingWrapper>
++      <SettingWrapper title={text.links}>
++        <a className={styles.link} href="/">
++          {text.back}
++        </a>
++        <a
++          className={styles.link}
++          href="/notes/LICENSE.txt"
++          target="_blank"
++          rel="noreferrer"
++        >
++          {text.licence}
++          <OpenInNewIcon className="icon" />
++        </a>
++      </SettingWrapper>
++      <SettingWrapper title={text.credit}>
++        <SettingRow name="" desc={text.creditDesc} />
++      </SettingWrapper>
++    </>
++  );
++};
+diff --git a/packages/frontend/core/src/desktop/dialogs/setting/general-setting/appearance/index.tsx b/packages/frontend/core/src/desktop/dialogs/setting/general-setting/appearance/index.tsx
+index bdb1ff27a5c2746009518dfcce44648099c50eda..5df7b74ef9a0cce8d2b6e511f1c982436d8503d9 100644
+--- a/packages/frontend/core/src/desktop/dialogs/setting/general-setting/appearance/index.tsx
++++ b/packages/frontend/core/src/desktop/dialogs/setting/general-setting/appearance/index.tsx
+@@ -17,6 +17,7 @@ import { useAppSettingHelper } from '../../../../../components/hooks/affine/use-
+ import { OpenInAppLinksMenu } from './links';
+ import { settingWrapper } from './style.css';
+ import { ThemeEditorSetting } from './theme-editor-setting';
++import { LOCAL_ONLY } from '../../../../../modules/cloud/local-only';
+ 
+ export const getThemeOptions = (t: ReturnType<typeof useI18n>) =>
+   [
+@@ -220,7 +221,8 @@ export const AppearanceSettings = () => {
+         </SettingRow>
+       </SettingWrapper>
+ 
+-      {BUILD_CONFIG.isWeb && !environment.isMobile ? (
++      {/* ClassMap Notes: no desktop app to open links in */}
++      {BUILD_CONFIG.isWeb && !environment.isMobile && !LOCAL_ONLY ? (
+         <SettingWrapper title={t['com.affine.setting.appearance.links']()}>
+           <SettingRow
+             name={t['com.affine.setting.appearance.open-in-app']()}
+diff --git a/packages/frontend/core/src/desktop/dialogs/setting/general-setting/index.tsx b/packages/frontend/core/src/desktop/dialogs/setting/general-setting/index.tsx
+index 33436fa49f757d0b3779dfc90350274548466b69..fd686f911b768892118a097f9ad8748e66353ccc 100644
+--- a/packages/frontend/core/src/desktop/dialogs/setting/general-setting/index.tsx
++++ b/packages/frontend/core/src/desktop/dialogs/setting/general-setting/index.tsx
+@@ -29,6 +29,8 @@ import { MeetingsSettings } from './meetings';
+ import { NotificationSettings } from './notifications';
+ import { AFFiNEPricingPlans } from './plans';
+ import { Shortcuts } from './shortcuts';
++import { LOCAL_ONLY } from '../../../../modules/cloud/local-only';
++import { ClassMapAbout } from './about/classmap-about';
+ 
+ export type GeneralSettingList = SettingSidebarItem[];
+ 
+@@ -179,7 +181,7 @@ export const GeneralSetting = ({
+     case 'meetings':
+       return <MeetingsSettings />;
+     case 'about':
+-      return <AboutAffine />;
++      return LOCAL_ONLY ? <ClassMapAbout /> : <AboutAffine />;
+     case 'plans':
+       return <AFFiNEPricingPlans />;
+     case 'billing':
+diff --git a/packages/frontend/core/src/desktop/dialogs/setting/index.tsx b/packages/frontend/core/src/desktop/dialogs/setting/index.tsx
+index 825cbf6ce035fd181105e112bf5d21ea0432078a..33d56bc01bd8bcd0bfabecaf883712f699863cb0 100644
+--- a/packages/frontend/core/src/desktop/dialogs/setting/index.tsx
++++ b/packages/frontend/core/src/desktop/dialogs/setting/index.tsx
+@@ -43,6 +43,7 @@ import {
+ } from './sub-page';
+ import type { SettingState } from './types';
+ import { WorkspaceSetting } from './workspace-setting';
++import { LOCAL_ONLY } from '../../../modules/cloud/local-only';
+ 
+ interface SettingProps extends ModalProps {
+   activeTab?: SettingTab;
+@@ -233,26 +234,29 @@ const SettingModalInner = ({
+                   ) : null}
+                 </Suspense>
+               </div>
+-              <div className={style.footer}>
+-                <ContactWithUsIcon fontSize={16} />
+-                <Trans
+-                  i18nKey={'com.affine.settings.suggestion-2'}
+-                  components={{
+-                    1: (
+-                      <span
+-                        className={style.link}
+-                        onClick={handleOpenStarAFFiNEModal}
+-                      />
+-                    ),
+-                    2: (
+-                      <span
+-                        className={style.link}
+-                        onClick={handleOpenIssueFeedbackModal}
+-                      />
+-                    ),
+-                  }}
+-                />
+-              </div>
++              {/* ClassMap Notes: no links to AFFiNE's GitHub from inside the app */}
++              {LOCAL_ONLY ? null : (
++                <div className={style.footer}>
++                  <ContactWithUsIcon fontSize={16} />
++                  <Trans
++                    i18nKey={'com.affine.settings.suggestion-2'}
++                    components={{
++                      1: (
++                        <span
++                          className={style.link}
++                          onClick={handleOpenStarAFFiNEModal}
++                        />
++                      ),
++                      2: (
++                        <span
++                          className={style.link}
++                          onClick={handleOpenIssueFeedbackModal}
++                        />
++                      ),
++                    }}
++                  />
++                </div>
++              )}
+               <StarAFFiNEModal
+                 open={openStarAFFiNEModal}
+                 setOpen={setOpenStarAFFiNEModal}
+diff --git a/packages/frontend/core/src/desktop/dialogs/setting/setting-sidebar/index.tsx b/packages/frontend/core/src/desktop/dialogs/setting/setting-sidebar/index.tsx
+index fc2672ac639baa45d2f08a5e11d88fdaead61493..206ef111caea7aadd9490e1b0882841d7d4e5fdd 100644
+--- a/packages/frontend/core/src/desktop/dialogs/setting/setting-sidebar/index.tsx
++++ b/packages/frontend/core/src/desktop/dialogs/setting/setting-sidebar/index.tsx
+@@ -22,6 +22,7 @@ import {
+ import { useGeneralSettingList } from '../general-setting';
+ import { useWorkspaceSettingList } from '../workspace-setting';
+ import * as style from './style.css';
++import { LOCAL_ONLY } from '../../../../modules/cloud/local-only';
+ 
+ export type UserInfoProps = {
+   onAccountSettingClick: () => void;
+@@ -215,7 +216,9 @@ export const SettingSidebar = ({
+         {t['com.affine.settingSidebar.title']()}
+       </div>
+ 
+-      {loginStatus === 'unauthenticated' ? <SignInButton /> : null}
++      {loginStatus === 'unauthenticated' && !LOCAL_ONLY ? (
++        <SignInButton />
++      ) : null}
+       {loginStatus === 'authenticated' ? (
+         <Suspense>
+           <UserInfo
+diff --git a/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/index.tsx b/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/index.tsx
+index 51c0f50d5d0d5d1733393c44086944aaa16373e5..0d511092d16d6f5731d267038b2b7cb0b4c678c3 100644
+--- a/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/index.tsx
++++ b/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/index.tsx
+@@ -25,6 +25,7 @@ import { MembersPanel } from './members';
+ import { WorkspaceSettingDetail } from './preference';
+ import { WorkspaceSettingProperties } from './properties';
+ import { WorkspaceSettingStorage } from './storage';
++import { LOCAL_ONLY } from '../../../../modules/cloud/local-only';
+ 
+ export const WorkspaceSetting = ({
+   activeTab,
+@@ -81,59 +82,74 @@ export const useWorkspaceSettingList = (): SettingSidebarItem[] => {
+     !isSelfhosted && information?.isTeam && information?.isOwner;
+   const showLicense = information?.isOwner && isSelfhosted;
+   const items = useMemo<SettingSidebarItem[]>(() => {
+-    return [
+-      {
+-        key: 'workspace:preference',
+-        title: t['com.affine.settings.workspace.preferences'](),
+-        icon: <SettingsIcon />,
+-        testId: 'workspace-setting:preference',
+-      },
+-      {
+-        key: 'workspace:properties',
+-        title: t['com.affine.settings.workspace.properties'](),
+-        icon: <PropertyIcon />,
+-        testId: 'workspace-setting:properties',
+-      },
+-      {
+-        key: 'workspace:members',
+-        title: t['Members'](),
+-        icon: <CollaborationIcon />,
+-        testId: 'workspace-setting:members',
+-      },
+-      {
+-        key: 'workspace:integrations',
+-        title: t['com.affine.integration.integrations'](),
+-        icon: <IntegrationsIcon />,
+-        testId: 'workspace-setting:integrations',
+-      },
+-      {
+-        key: 'workspace:storage',
+-        title: t['Storage'](),
+-        icon: <SaveIcon />,
+-        testId: 'workspace-setting:storage',
+-      },
+-      {
+-        key: 'workspace:embedding',
+-        title:
+-          t[
+-            'com.affine.settings.workspace.indexer-embedding.embedding.title'
+-          ](),
+-        icon: <AiEmbeddingIcon />,
+-        testId: 'workspace-setting:embedding',
+-      },
+-      showBilling && {
+-        key: 'workspace:billing' as SettingTab,
+-        title: t['com.affine.settings.workspace.billing'](),
+-        icon: <PaymentIcon />,
+-        testId: 'workspace-setting:billing',
+-      },
+-      showLicense && {
+-        key: 'workspace:license' as SettingTab,
+-        title: t['com.affine.settings.workspace.license'](),
+-        icon: <PaymentIcon />,
+-        testId: 'workspace-setting:license',
+-      },
+-    ].filter((item): item is SettingSidebarItem => !!item);
++    return (
++      [
++        {
++          key: 'workspace:preference',
++          title: t['com.affine.settings.workspace.preferences'](),
++          icon: <SettingsIcon />,
++          testId: 'workspace-setting:preference',
++        },
++        {
++          key: 'workspace:properties',
++          title: t['com.affine.settings.workspace.properties'](),
++          icon: <PropertyIcon />,
++          testId: 'workspace-setting:properties',
++        },
++        {
++          key: 'workspace:members',
++          title: t['Members'](),
++          icon: <CollaborationIcon />,
++          testId: 'workspace-setting:members',
++        },
++        {
++          key: 'workspace:integrations',
++          title: t['com.affine.integration.integrations'](),
++          icon: <IntegrationsIcon />,
++          testId: 'workspace-setting:integrations',
++        },
++        {
++          key: 'workspace:storage',
++          title: t['Storage'](),
++          icon: <SaveIcon />,
++          testId: 'workspace-setting:storage',
++        },
++        {
++          key: 'workspace:embedding',
++          title:
++            t[
++              'com.affine.settings.workspace.indexer-embedding.embedding.title'
++            ](),
++          icon: <AiEmbeddingIcon />,
++          testId: 'workspace-setting:embedding',
++        },
++        showBilling && {
++          key: 'workspace:billing' as SettingTab,
++          title: t['com.affine.settings.workspace.billing'](),
++          icon: <PaymentIcon />,
++          testId: 'workspace-setting:billing',
++        },
++        showLicense && {
++          key: 'workspace:license' as SettingTab,
++          title: t['com.affine.settings.workspace.license'](),
++          icon: <PaymentIcon />,
++          testId: 'workspace-setting:license',
++        },
++      ]
++        // ClassMap Notes: members, integrations, AI embedding and cloud storage all need a server
++        .filter(
++          item =>
++            !LOCAL_ONLY ||
++            !item ||
++            ![
++              'workspace:members',
++              'workspace:integrations',
++              'workspace:embedding',
++              'workspace:storage', // only shows cloud storage use
++            ].includes(item.key)
++        )
++        .filter((item): item is SettingSidebarItem => !!item)
++    );
+   }, [showBilling, showLicense, t]);
+ 
+   return items;
+diff --git a/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/preference/index.tsx b/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/preference/index.tsx
+index b30eb935eba3993a0e7aa7f08e047d59250ca364..c29f38244aaf0db621092b9dc40542f1f5b409cb 100644
+--- a/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/preference/index.tsx
++++ b/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/preference/index.tsx
+@@ -19,6 +19,7 @@ import { ProfilePanel } from './profile';
+ import { SharingPanel } from './sharing';
+ import { TemplateDocSetting } from './template';
+ import type { WorkspaceSettingDetailProps } from './types';
++import { LOCAL_ONLY } from '../../../../../modules/cloud/local-only';
+ 
+ export const WorkspaceSettingDetail = ({
+   onCloseSetting,
+@@ -57,7 +58,7 @@ export const WorkspaceSettingDetail = ({
+         >
+           <ProfilePanel />
+           <LabelsPanel />
+-          {workspace.flavour === 'local' && (
++          {workspace.flavour === 'local' && !LOCAL_ONLY && (
+             <EnableCloudPanel onCloseSetting={onCloseSetting} />
+           )}
+         </SettingRow>
+diff --git a/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/storage/index.tsx b/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/storage/index.tsx
+index 463b7536d864b573ece232f32b0631582c521df1..c74cc87844a80905955822a2c38e1d2d07b726d7 100644
+--- a/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/storage/index.tsx
++++ b/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/storage/index.tsx
+@@ -12,6 +12,7 @@ import { BlobManagementPanel } from './blob-management';
+ import { DiskSyncPanel } from './disk-sync';
+ import { DesktopExportPanel } from './export';
+ import { WorkspaceQuotaPanel } from './workspace-quota';
++import { LOCAL_ONLY } from '../../../../../modules/cloud/local-only';
+ 
+ export const WorkspaceSettingStorage = ({
+   onCloseSetting,
+@@ -35,7 +36,9 @@ export const WorkspaceSettingStorage = ({
+       />
+       {workspace.flavour === 'local' ? (
+         <>
+-          <EnableCloudPanel onCloseSetting={onCloseSetting} />{' '}
++          {LOCAL_ONLY ? null : (
++            <EnableCloudPanel onCloseSetting={onCloseSetting} />
++          )}
+           {BUILD_CONFIG.isElectron &&
+             BUILD_CONFIG.appBuildType === 'canary' && (
+               <SettingWrapper>
+diff --git a/packages/frontend/core/src/desktop/pages/workspace/detail-page/detail-page-header.tsx b/packages/frontend/core/src/desktop/pages/workspace/detail-page/detail-page-header.tsx
+index 5ab599e341c9d9d9ebb788c5d8109bec23fe98eb..13b7d47f72fb5f74c1b9e971bec6f767a6503a8f 100644
+--- a/packages/frontend/core/src/desktop/pages/workspace/detail-page/detail-page-header.tsx
++++ b/packages/frontend/core/src/desktop/pages/workspace/detail-page/detail-page-header.tsx
+@@ -43,6 +43,7 @@ import {
+ 
+ import * as styles from './detail-page-header.css';
+ import { useDetailPageHeaderResponsive } from './use-header-responsive';
++import { LOCAL_ONLY } from '../../../../modules/cloud/local-only';
+ 
+ const Header = forwardRef<
+   HTMLDivElement,
+@@ -140,7 +141,7 @@ export function JournalPageHeader({
+           containerWidth={containerWidth}
+         />
+       </div>
+-      {page && !hideShare ? (
++      {page && !hideShare && !LOCAL_ONLY ? (
+         <SharePageButton workspace={workspace} page={page} />
+       ) : null}
+     </Header>
+@@ -220,7 +221,7 @@ export function NormalPageHeader({
+ 
+       {!hidePresent ? <DetailPageHeaderPresentButton /> : null}
+ 
+-      {page && !hideShare ? (
++      {page && !hideShare && !LOCAL_ONLY ? (
+         <SharePageButton workspace={workspace} page={page} />
+       ) : null}
+ 
+diff --git a/packages/frontend/core/src/desktop/pages/workspace/layouts/workspace-layout.tsx b/packages/frontend/core/src/desktop/pages/workspace/layouts/workspace-layout.tsx
+index 28c50bb8b91355ade333690e0338b61373dc3aef..07f2141a3b27368b3f310bcf539894d9a977fa84 100644
+--- a/packages/frontend/core/src/desktop/pages/workspace/layouts/workspace-layout.tsx
++++ b/packages/frontend/core/src/desktop/pages/workspace/layouts/workspace-layout.tsx
+@@ -4,6 +4,7 @@ import { useResponsiveSidebar } from '@affine/core/components/hooks/use-responsi
+ import { SWRConfigProvider } from '@affine/core/components/providers/swr-config-provider';
+ import { WorkspaceSideEffects } from '@affine/core/components/providers/workspace-side-effects';
+ import { AIIsland } from '@affine/core/desktop/components/ai-island';
++import { LOCAL_ONLY } from '@affine/core/modules/cloud/local-only';
+ import { AppContainer } from '@affine/core/desktop/components/app-container';
+ import { DocumentTitle } from '@affine/core/desktop/components/document-title';
+ import { WorkspaceDialogs } from '@affine/core/desktop/dialogs';
+@@ -34,7 +35,7 @@ export const WorkspaceLayout = function WorkspaceLayout({
+       <WorkspaceLayoutInner>{children}</WorkspaceLayoutInner>
+       {/* should show after workspace loaded */}
+       {/* FIXME: wait for better ai, <WorkspaceAIOnboarding /> */}
+-      <AIIsland />
++      {LOCAL_ONLY ? null : <AIIsland />}
+       <uniReactRoot.Root />
+     </SWRConfigProvider>
+   );
+diff --git a/packages/frontend/core/src/modules/app-sidebar/views/sidebar-header/index.tsx b/packages/frontend/core/src/modules/app-sidebar/views/sidebar-header/index.tsx
+index 0e873df208f7dee0e96c86568378e1255f5cd2df..e1667c556bc4d9cbb91a2ef29dbaca16ba74428f 100644
+--- a/packages/frontend/core/src/modules/app-sidebar/views/sidebar-header/index.tsx
++++ b/packages/frontend/core/src/modules/app-sidebar/views/sidebar-header/index.tsx
+@@ -1,5 +1,6 @@
+ import { useLiveData, useService } from '@toeverything/infra';
+ 
++import { LOCAL_ONLY } from '../../../cloud/local-only';
+ import { AppSidebarService } from '../../services/app-sidebar';
+ import { navHeaderStyle } from '../index.css';
+ import { SidebarSwitch } from './sidebar-switch';
+@@ -11,6 +12,15 @@ export const SidebarHeader = () => {
+   return (
+     <div className={navHeaderStyle} data-open={open}>
+       <SidebarSwitch show={open} />
++      {/* ClassMap Notes: the ClassMap name and wren, like the header in ClassMap Pixel
++          (styled by brand/classmap.css) */}
++      {LOCAL_ONLY && open ? (
++        <a className="cm-brand" href="/" aria-label="ClassMap home">
++          <img src="/notes/brand/wren.webp" alt="" width={30} height={27} />
++          <span className="cm-brand-name">ClassMap</span>
++          <span className="cm-brand-app">Notes</span>
++        </a>
++      ) : null}
+     </div>
+   );
+ };
+diff --git a/packages/frontend/core/src/modules/at-menu-config/services/index.ts b/packages/frontend/core/src/modules/at-menu-config/services/index.ts
+index 423d5d4e6530b341300f8a6fd5abbfe4a970b112..4915f4ec7490992d48dfa94fba3668822467b4b4 100644
+--- a/packages/frontend/core/src/modules/at-menu-config/services/index.ts
++++ b/packages/frontend/core/src/modules/at-menu-config/services/index.ts
+@@ -50,6 +50,7 @@ import { NotificationService } from '../../notification';
+ import type { GuardService, MemberSearchService } from '../../permissions';
+ import type { DocGrantedUsersService } from '../../permissions/services/doc-granted-users';
+ import { highlighter } from '../../quicksearch/utils/highlighter';
++import { LOCAL_ONLY } from '../../cloud/local-only';
+ import type { SearchMenuService } from '../../search-menu/services';
+ 
+ function resolveSignal<T>(data: T | Signal<T>): T {
+@@ -630,12 +631,14 @@ export class AtMenuConfigService extends Service {
+       ];
+     });
+     const hidden = computed(() => {
++      // ClassMap Notes: no workspace members on a device-only notebook
++      if (LOCAL_ONLY) return true;
+       const members = this.memberSearchService.result$.signal.value;
+       const loading = this.memberSearchService.isLoading$.signal.value;
+       return query.length > 0 && !loading && members.length === 0;
+     });
+ 
+-    if (query.length > 0) {
++    if (query.length > 0 && !LOCAL_ONLY) {
+       this.memberSearchService.search(query);
+     }
+ 
+diff --git a/packages/frontend/core/src/modules/cloud/constant.ts b/packages/frontend/core/src/modules/cloud/constant.ts
+index 9cd736bee00db555a796b8ec57635d634080686b..5bc84702dfd127e7e5d39c481057e7b4c3604d7b 100644
+--- a/packages/frontend/core/src/modules/cloud/constant.ts
++++ b/packages/frontend/core/src/modules/cloud/constant.ts
+@@ -4,10 +4,11 @@ import {
+   ServerFeature,
+ } from '@affine/graphql';
+ 
++import { LOCAL_ONLY } from './local-only';
+ import { DEFAULT_SELF_HOSTED_SERVER_NAME } from './server-name';
+ import type { ServerConfig, ServerMetadata } from './types';
+ 
+-export const BUILD_IN_SERVERS: (ServerMetadata & { config: ServerConfig })[] =
++const UPSTREAM_SERVERS: (ServerMetadata & { config: ServerConfig })[] =
+   environment.isSelfHosted
+     ? [
+         {
+@@ -189,6 +190,20 @@ export const BUILD_IN_SERVERS: (ServerMetadata & { config: ServerConfig })[] =
+                 ]
+               : [];
+ 
++// ClassMap Notes: in the local-only web build the built-in server is never contacted and
++// offers only local workspaces, so cloud screens (AI, sign-in, plans) stay hidden.
++export const BUILD_IN_SERVERS: (ServerMetadata & { config: ServerConfig })[] =
++  LOCAL_ONLY
++    ? UPSTREAM_SERVERS.map(server => ({
++        ...server,
++        config: {
++          ...server.config,
++          features: [ServerFeature.LocalWorkspace],
++          oauthProviders: [],
++        },
++      }))
++    : UPSTREAM_SERVERS;
++
+ export type TelemetryChannel =
+   | 'stable'
+   | 'beta'
+diff --git a/packages/frontend/core/src/modules/cloud/entities/server.ts b/packages/frontend/core/src/modules/cloud/entities/server.ts
+index aa6d425a33cb74482b1669567a4a6601e30f4faf..5204a12c132d4707611957ad5bb21a4a0820cf95 100644
+--- a/packages/frontend/core/src/modules/cloud/entities/server.ts
++++ b/packages/frontend/core/src/modules/cloud/entities/server.ts
+@@ -8,7 +8,9 @@ import {
+   onComplete,
+   onStart,
+ } from '@toeverything/infra';
+-import { exhaustMap, map, tap } from 'rxjs';
++import { EMPTY, exhaustMap, map, tap } from 'rxjs';
++
++import { LOCAL_ONLY } from '../local-only';
+ 
+ import { ServerScope } from '../scopes/server';
+ import { AuthService } from '../services/auth';
+@@ -71,6 +73,8 @@ export class Server extends Entity<{
+ 
+   readonly revalidateConfig = effect(
+     exhaustMap(() => {
++      // local-only: keep the built-in config, never ask a server
++      if (LOCAL_ONLY) return EMPTY;
+       return fromPromise(signal =>
+         this.serverConfigStore.fetchServerConfig(this.baseUrl, signal)
+       ).pipe(
+diff --git a/packages/frontend/core/src/modules/cloud/entities/session.ts b/packages/frontend/core/src/modules/cloud/entities/session.ts
+index e60e98ab6a99d845c9918234175410387e9747f8..62155f1f85a7656d53349affe1ee36328cd5e7b7 100644
+--- a/packages/frontend/core/src/modules/cloud/entities/session.ts
++++ b/packages/frontend/core/src/modules/cloud/entities/session.ts
+@@ -14,6 +14,7 @@ import { tap } from 'rxjs';
+ 
+ import { validateAndReduceImage } from '../../../utils/reduce-image';
+ import type { AccountProfile, AuthStore } from '../stores/auth';
++import { LOCAL_ONLY } from '../local-only';
+ 
+ export interface AuthSessionInfo {
+   account: AuthAccountInfo;
+@@ -102,6 +103,8 @@ export class AuthSession extends Entity {
+   }
+ 
+   private async getSession(): Promise<AuthSessionInfo | null> {
++    // local-only: there are no accounts, so nobody is ever signed in
++    if (LOCAL_ONLY) return null;
+     try {
+       const session = await this.store.fetchSession();
+ 
+diff --git a/packages/frontend/core/src/modules/cloud/local-only.ts b/packages/frontend/core/src/modules/cloud/local-only.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..4c4c7578f07b4d106a1ec15011c52bde910cc5c9
+--- /dev/null
++++ b/packages/frontend/core/src/modules/cloud/local-only.ts
+@@ -0,0 +1,16 @@
++// ClassMap Notes: the web build runs with no server at all. Notebooks are saved only in this
++// browser (IndexedDB), so nothing here should ever call a server: no sign-in, no sync, no AI.
++// Desktop and mobile builds keep the original behaviour.
++export const LOCAL_ONLY = BUILD_CONFIG.isWeb;
++
++// ClassMap Notes: start in ClassMap's language (its 'cm-lang' setting, else the browser's),
++// until the teacher picks one in Settings → Appearance.
++export function classmapLanguage(): 'en' | 'es' {
++  try {
++    const saved = localStorage.getItem('cm-lang');
++    if (saved) return saved === 'es' ? 'es' : 'en';
++  } catch {
++    // storage blocked
++  }
++  return /^es\b/i.test(navigator.language || '') ? 'es' : 'en';
++}
+diff --git a/packages/frontend/core/src/modules/cloud/services/fetch.ts b/packages/frontend/core/src/modules/cloud/services/fetch.ts
+index b4cb0be098f75ddf82b58f47686b560b669970cf..86e30a9eda8dc39599ed4d0891d36069e73fffd7 100644
+--- a/packages/frontend/core/src/modules/cloud/services/fetch.ts
++++ b/packages/frontend/core/src/modules/cloud/services/fetch.ts
+@@ -3,6 +3,7 @@ import { UserFriendlyError } from '@affine/error';
+ import { fromPromise, Service } from '@toeverything/infra';
+ 
+ import type { ServerService } from './server';
++import { LOCAL_ONLY } from '../local-only';
+ 
+ const logger = new DebugLogger('affine:fetch');
+ 
+@@ -51,6 +52,8 @@ export class FetchService extends Service {
+     let res: Response;
+ 
+     try {
++      // local-only: never reach a server; callers see an ordinary network error
++      if (LOCAL_ONLY) throw new Error('ClassMap Notes works offline only');
+       res = await globalThis.fetch(
+         new URL(input, this.serverService.server.serverMetadata.baseUrl),
+         {
+diff --git a/packages/frontend/core/src/modules/feature-flag/constant.ts b/packages/frontend/core/src/modules/feature-flag/constant.ts
+index 1b03aaa42c7fac5111b3ad4fcc2de135396e98c2..1f41d4734966790d11eaebf78950d3fe0b9de196 100644
+--- a/packages/frontend/core/src/modules/feature-flag/constant.ts
++++ b/packages/frontend/core/src/modules/feature-flag/constant.ts
+@@ -1,3 +1,4 @@
++import { LOCAL_ONLY } from '../cloud/local-only';
+ import type { FlagInfo } from './types';
+ 
+ // const isNotStableBuild = BUILD_CONFIG.appBuildType !== 'stable';
+@@ -14,8 +15,9 @@ export const AFFINE_FLAGS = {
+     description:
+       'com.affine.settings.workspace.experimental-features.enable-ai.description',
+     hide: true,
+-    configurable: true,
+-    defaultState: true,
++    // ClassMap Notes: no AI in the local-only build (it needs AFFiNE's server)
++    configurable: !LOCAL_ONLY,
++    defaultState: !LOCAL_ONLY,
+   },
+   enable_ai_network_search: {
+     category: 'affine',
+diff --git a/packages/frontend/core/src/modules/i18n/entities/i18n.ts b/packages/frontend/core/src/modules/i18n/entities/i18n.ts
+index f50f59af2fa10d0d560fed8b4dd2a08d26467ca6..45c493355a07cdd0ade5fd6a149840aabf6a7340 100644
+--- a/packages/frontend/core/src/modules/i18n/entities/i18n.ts
++++ b/packages/frontend/core/src/modules/i18n/entities/i18n.ts
+@@ -10,6 +10,7 @@ import { effect, Entity, fromPromise, LiveData } from '@toeverything/infra';
+ import { catchError, EMPTY, exhaustMap } from 'rxjs';
+ 
+ import type { GlobalCache } from '../../storage';
++import { classmapLanguage, LOCAL_ONLY } from '../../cloud/local-only';
+ 
+ export type LanguageInfo = {
+   key: Language;
+@@ -62,7 +63,9 @@ export class I18n extends Entity {
+   }
+ 
+   init() {
+-    const language = this.currentLanguageKey$.value ?? 'en';
++    const language =
++      this.currentLanguageKey$.value ??
++      (LOCAL_ONLY ? classmapLanguage() : 'en');
+     this.applyDocumentLanguage(language);
+     this.changeLanguage(language);
+   }
+diff --git a/packages/frontend/core/src/modules/open-in-app/views/open-in-app-guard.tsx b/packages/frontend/core/src/modules/open-in-app/views/open-in-app-guard.tsx
+index 8116a48f013c1a003878eedc1c95deb958294bf4..e0d7f66399723a8d2124d7200340e3e4b78d7d9e 100644
+--- a/packages/frontend/core/src/modules/open-in-app/views/open-in-app-guard.tsx
++++ b/packages/frontend/core/src/modules/open-in-app/views/open-in-app-guard.tsx
+@@ -1,6 +1,7 @@
+ import { useLiveData, useService } from '@toeverything/infra';
+ import { Fragment, useCallback, useEffect } from 'react';
+ 
++import { LOCAL_ONLY } from '../../cloud/local-only';
+ import { OpenInAppService } from '../services';
+ import { OpenInAppPage } from './open-in-app-page';
+ 
+@@ -37,6 +38,8 @@ const WebOpenInAppGuard = ({ children }: { children: React.ReactNode }) => {
+   );
+ };
+ 
+-export const OpenInAppGuard = environment.isMobile
++// ClassMap Notes: there is no desktop app to open, so the web build never asks
++export const OpenInAppGuard =
++  environment.isMobile || LOCAL_ONLY
+   ? Fragment
+   : WebOpenInAppGuard;
+diff --git a/packages/frontend/core/src/modules/workspace-engine/index.ts b/packages/frontend/core/src/modules/workspace-engine/index.ts
+index 8e5188b9cc73b0b498ad0c8f36af4caef7379af0..93989b0ace6f2a6fb0c4a6c058ffc2a079ea5f82 100644
+--- a/packages/frontend/core/src/modules/workspace-engine/index.ts
++++ b/packages/frontend/core/src/modules/workspace-engine/index.ts
+@@ -1,5 +1,6 @@
+ import { type Framework } from '@toeverything/infra';
+ 
++import { LOCAL_ONLY } from '../cloud/local-only';
+ import { ServersService } from '../cloud/services/servers';
+ import { GlobalState } from '../storage';
+ import { WorkspaceFlavoursProvider } from '../workspace';
+@@ -12,12 +13,19 @@ import {
+ export { base64ToUint8Array, uint8ArrayToBase64 } from './utils/base64';
+ 
+ export function configureBrowserWorkspaceFlavours(framework: Framework) {
+-  framework
+-    .impl(WorkspaceFlavoursProvider('LOCAL'), LocalWorkspaceFlavoursProvider)
+-    .impl(WorkspaceFlavoursProvider('CLOUD'), CloudWorkspaceFlavoursProvider, [
+-      GlobalState,
+-      ServersService,
+-    ]);
++  framework.impl(
++    WorkspaceFlavoursProvider('LOCAL'),
++    LocalWorkspaceFlavoursProvider
++  );
++  // ClassMap Notes: the web build keeps notebooks only on this device, so there are
++  // no cloud workspaces (nothing to sign in to). Desktop and mobile builds are unchanged.
++  if (!LOCAL_ONLY) {
++    framework.impl(
++      WorkspaceFlavoursProvider('CLOUD'),
++      CloudWorkspaceFlavoursProvider,
++      [GlobalState, ServersService]
++    );
++  }
+ }
+ 
+ /**
+diff --git a/packages/frontend/core/src/utils/first-app-data.ts b/packages/frontend/core/src/utils/first-app-data.ts
+index a875cfe9cca59acd9c54d7375b1b21a45c821dfe..615440ec1e6d31434ab8c4f2d6932ebe3e937fc1 100644
+--- a/packages/frontend/core/src/utils/first-app-data.ts
++++ b/packages/frontend/core/src/utils/first-app-data.ts
+@@ -4,8 +4,10 @@ import '../blocksuite/block-suite-editor';
+ import { DebugLogger } from '@affine/debug';
+ import { DEFAULT_WORKSPACE_NAME } from '@affine/env/constant';
+ import onboardingUrl from '@affine/templates/onboarding.zip';
++import { Text } from '@blocksuite/affine/store';
+ import { ZipTransformer } from '@blocksuite/affine/widgets/linked-doc';
+ 
++import { classmapLanguage, LOCAL_ONLY } from '../modules/cloud/local-only';
+ import { DocsService } from '../modules/doc';
+ import { OrganizeService } from '../modules/organize';
+ import {
+@@ -65,6 +67,108 @@ export async function buildShowcaseWorkspace(
+   return { meta, defaultDocId: defaultDoc?.id };
+ }
+ 
++// ClassMap Notes: the first notebook starts with one welcome page of our own
++// (instead of AFFiNE's tour, which talks about AFFiNE and its cloud features).
++const welcome =
++  classmapLanguage() === 'es'
++    ? {
++        notebook: 'Mis notas',
++        title: 'Bienvenida a ClassMap Notes',
++        blocks: [
++          ['h2', 'Tus notas se quedan en este dispositivo'],
++          [
++            'text',
++            'Todo lo que escribes aquí se guarda solo en este navegador. No se sube nada, no hay cuentas y funciona sin internet después de la primera visita.',
++          ],
++          ['h2', 'Para empezar'],
++          [
++            'bulleted',
++            'Pulsa + en la barra lateral para crear una página nueva.',
++          ],
++          [
++            'bulleted',
++            'Usa el botón de arriba a la izquierda para pasar al modo pizarra (Edgeless): una pizarra infinita con lápiz, formas y notas adhesivas.',
++          ],
++          [
++            'bulleted',
++            'Escribe / en una página para añadir títulos, listas de tareas, tablas, tableros kanban, fórmulas y videos de YouTube.',
++          ],
++          [
++            'bulleted',
++            'Diarios te da una página para cada día, útil para notas de clase.',
++          ],
++          ['h2', 'Guarda una copia'],
++          [
++            'text',
++            'El navegador puede borrar sus datos. Exporta de vez en cuando las páginas importantes (menú ••• → Export).',
++          ],
++        ],
++      }
++    : {
++        notebook: 'My notes',
++        title: 'Welcome to ClassMap Notes',
++        blocks: [
++          ['h2', 'Your notes stay on this device'],
++          [
++            'text',
++            'Everything you write here is saved in this browser only. Nothing is uploaded, there are no accounts, and it works without internet after your first visit.',
++          ],
++          ['h2', 'Getting started'],
++          ['bulleted', 'Press + in the sidebar to make a new page.'],
++          [
++            'bulleted',
++            'Use the button at the top left to switch to whiteboard mode (Edgeless): an infinite board with a pen, shapes and sticky notes.',
++          ],
++          [
++            'bulleted',
++            'Type / in a page to add headings, checklists, tables, kanban boards, maths and YouTube videos.',
++          ],
++          [
++            'bulleted',
++            'Journals give you a page for each day, handy for lesson notes.',
++          ],
++          ['h2', 'Keep a copy'],
++          [
++            'text',
++            'Browsers can clear their storage. Now and then, export the pages that matter (••• menu → Export).',
++          ],
++        ],
++      };
++
++async function buildClassMapWorkspace(workspacesService: WorkspacesService) {
++  const meta = await workspacesService.create('local', async docCollection => {
++    docCollection.meta.initialize();
++    docCollection.doc.getMap('meta').set('name', welcome.notebook);
++  });
++  const { workspace, dispose } = workspacesService.open({ metadata: meta });
++  await workspace.engine.doc.waitForDocReady(workspace.id);
++  const doc = workspace.scope.get(DocsService).createDoc({
++    title: welcome.title,
++    docProps: {
++      onStoreLoad: (store, { noteId, paragraphId }) => {
++        store.deleteBlock(store.getBlock(paragraphId)!.model);
++        for (const [type, line] of welcome.blocks) {
++          if (type === 'bulleted') {
++            store.addBlock(
++              'affine:list',
++              { type: 'bulleted', text: new Text(line) },
++              noteId
++            );
++          } else {
++            store.addBlock(
++              'affine:paragraph',
++              { type: type as 'h2' | 'text', text: new Text(line) },
++              noteId
++            );
++          }
++        }
++      },
++    },
++  });
++  dispose();
++  return { meta, defaultDocId: doc.id };
++}
++
+ const logger = new DebugLogger('createFirstAppData');
+ 
+ let firstAppDataPromise:
+@@ -83,10 +187,14 @@ export function createFirstAppData(workspacesService: WorkspacesService) {
+     return;
+   }
+ 
+-  firstAppDataPromise ??= buildShowcaseWorkspace(
+-    workspacesService,
+-    'local',
+-    DEFAULT_WORKSPACE_NAME
++  firstAppDataPromise ??= (
++    LOCAL_ONLY
++      ? buildClassMapWorkspace(workspacesService)
++      : buildShowcaseWorkspace(
++          workspacesService,
++          'local',
++          DEFAULT_WORKSPACE_NAME
++        )
+   ).finally(() => {
+     firstAppDataPromise = undefined;
+   });
+diff --git a/packages/frontend/track/src/telemetry.ts b/packages/frontend/track/src/telemetry.ts
+index 4771cf4cd4ab7ee38e3b378127a9b0485845d215..a9d10fc3e819ef1a36a1462cd3e0eb35536e9842 100644
+--- a/packages/frontend/track/src/telemetry.ts
++++ b/packages/frontend/track/src/telemetry.ts
+@@ -75,8 +75,12 @@ let context: TelemetryContext = {
+ 
+ let transport: TelemetryTransport | null = null;
+ 
++// ClassMap Notes: no usage data leaves the device, so no transport is ever connected
++// and events are dropped. (The argument is kept so the apps' code still compiles.)
++const TELEMETRY_OFF = true;
++
+ export function setTelemetryTransport(next: TelemetryTransport | null) {
+-  transport = next;
++  transport = TELEMETRY_OFF ? null : next;
+   if (!transport) {
+     return;
+   }
+@@ -112,6 +116,9 @@ export function getTelemetryContext() {
+ }
+ 
+ export async function sendTelemetryEvent(event: TelemetryEvent) {
++  if (TELEMETRY_OFF) {
++    return { queued: false };
++  }
+   if (!transport) {
+     enqueuePending(event);
+     return { queued: true };

@@ -1,0 +1,62 @@
+// ClassMap Notes service worker — lets /notes open with no internet after the first visit.
+//  • On install it saves the app's files in the browser (the list is filled in by prepare-notes.mjs).
+//    Files that an earlier version already saved are copied over, not downloaded again.
+//  • Pages: network first, so updates arrive as soon as the teacher is online; offline, the saved app opens.
+//  • Other files: saved copy first. Their names include a content hash, so a saved copy is never stale.
+//  • Notebooks themselves are not here: they live in the browser's own database (IndexedDB) on this device.
+const VERSION = '__VERSION__';
+const CACHE = 'classmap-notes-' + VERSION;
+const BASE = '/notes/';
+const FILES = __FILES__;
+
+self.addEventListener('install', e => {
+  e.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await cache.add(BASE); // the app page itself must be saved, or nothing works offline
+    let i = 0;
+    const worker = async () => {
+      while (i < FILES.length) {
+        const url = BASE + FILES[i++];
+        try {
+          const old = await caches.match(url);
+          if (old) { await cache.put(url, old); continue; }
+          const res = await fetch(url);
+          if (res.ok) await cache.put(url, res);
+        } catch { /* missed files are saved later, when the app first uses them */ }
+      }
+    };
+    await Promise.all(Array.from({ length: 6 }, worker));
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(k => k.startsWith('classmap-notes-') && k !== CACHE).map(k => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin || !url.pathname.startsWith(BASE)) return;
+
+  if (req.mode === 'navigate') {
+    e.respondWith(
+      fetch(req).catch(() => caches.match(BASE, { cacheName: CACHE }).then(hit => hit || caches.match(BASE)))
+    );
+    return;
+  }
+
+  e.respondWith(
+    caches.match(req).then(hit => hit || fetch(req).then(res => {
+      if (res.ok) {
+        const copy = res.clone();
+        caches.open(CACHE).then(c => c.put(req, copy));
+      }
+      return res;
+    }))
+  );
+});

@@ -1,0 +1,487 @@
+/* ClassMap Notes skin.
+   Loaded after the app's own styles (prepare-notes.mjs adds it to index.html).
+   Layer 1: the app's theme variables, set to ClassMap's palette and type, light and dark.
+   Layer 2: shared pieces (buttons, menus, dialogs) get ink outlines and offset "paper" shadows.
+   Layer 3: touches on the screens teachers see most.
+   Colours match ClassMap's src/styles/base.css. */
+
+/* ── Fonts (served from /notes/brand/fonts, SIL Open Font License) ── */
+@font-face { font-family: 'Nunito'; font-style: normal; font-display: swap; font-weight: 400; src: url(fonts/nunito-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Nunito'; font-style: normal; font-display: swap; font-weight: 500; src: url(fonts/nunito-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Nunito'; font-style: normal; font-display: swap; font-weight: 600; src: url(fonts/nunito-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Nunito'; font-style: normal; font-display: swap; font-weight: 700; src: url(fonts/nunito-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Nunito'; font-style: normal; font-display: swap; font-weight: 800; src: url(fonts/nunito-latin-800-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Nunito'; font-style: normal; font-display: swap; font-weight: 900; src: url(fonts/nunito-latin-900-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Caveat'; font-style: normal; font-display: swap; font-weight: 700; src: url(fonts/caveat-latin-700-normal.woff2) format('woff2'); }
+
+/* ── Layer 1: theme variables ── */
+:root {
+  --cm-ink: #2B1D1A;
+  --cm-teal: #0E8A9E;
+  --cm-coral: #F25F6B;
+  --cm-cream: #FFF8EC;
+  --cm-font: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --affine-font-family: var(--cm-font);
+  --affine-font-sans-family: var(--cm-font);
+  --affine-popover-radius: 14px;
+
+  /* Whiteboard toolbars carry their own copy of a few colours (read via --cm-light… / --cm-dark…) */
+  --cm-light--affine-background-overlay-panel-color: #FFFDF7;
+  --cm-light--affine-v2-layer-background-overlayPanel: #FFFDF7;
+  --cm-light--affine-v2-layer-insideBorder-blackBorder: rgba(43, 29, 26, 0.14);
+  --cm-light--affine-v2-icon-primary: #5A4740;
+  --cm-light--affine-background-error-color: #FDE2E4;
+  --cm-light--affine-background-primary-color: #FFFDF7;
+  --cm-light--affine-background-tertiary-color: #F3E8D2;
+  --cm-light--affine-icon-color: #5A4740;
+  --cm-light--affine-icon-secondary: rgba(90, 71, 64, 0.6);
+  --cm-light--affine-border-color: #2B1D1A; /* toolbars get an ink outline */
+  --cm-light--affine-divider-color: #E4D6BC;
+  --cm-light--affine-text-primary-color: #2B1D1A;
+  --cm-light--affine-hover-color: rgba(43, 29, 26, 0.06);
+  --cm-light--affine-hover-color-filled: #F3E8D2;
+  --cm-dark--affine-background-overlay-panel-color: #0E434D;
+  --cm-dark--affine-v2-layer-background-overlayPanel: #0E434D;
+  --cm-dark--affine-v2-layer-insideBorder-blackBorder: rgba(246, 239, 223, 0.12);
+  --cm-dark--affine-v2-icon-primary: #B4D3D1;
+  --cm-dark--affine-background-error-color: #4A1D24;
+  --cm-dark--affine-background-primary-color: #0A3740;
+  --cm-dark--affine-background-tertiary-color: #13505B;
+  --cm-dark--affine-icon-color: #B4D3D1;
+  --cm-dark--affine-icon-secondary: rgba(180, 211, 209, 0.6);
+  --cm-dark--affine-border-color: #2A7482;
+  --cm-dark--affine-divider-color: #1B5E6A;
+  --cm-dark--affine-text-primary-color: #F6EFDF;
+  --cm-dark--affine-hover-color: rgba(246, 239, 223, 0.08);
+  --cm-dark--affine-hover-color-filled: #13505B;
+}
+
+/* The app sets data-theme on the page and again inside the editor and whiteboard;
+   ':not(#_)' makes these rules outrank the app's own [data-theme] rules wherever they apply. */
+
+/* Light: cream paper, ink, teal and coral (ClassMap's default) */
+[data-theme='light']:not(#_) {
+  --cm-bg: #F7EFDF;
+  --cm-surface: #FFFDF7;
+  --cm-surface2: #FBF4E6;
+  --cm-surface3: #F3E8D2;
+  --cm-border: #E4D6BC;
+  --cm-border2: #CFBC9B;
+  --cm-text: #2B1D1A;
+  --cm-text2: #5A4740;
+  --cm-text3: #8A746A;
+  --cm-accent: #0B7D90;
+  --cm-accent-dim: #DDF0F1;
+  --cm-green: #1C8C5E;
+  --cm-rose: #D93F4C;
+  --cm-amber: #B86E0C;
+  --cm-line: #2B1D1A;
+  --cm-pop: #2B1D1A;
+  --cm-hover: rgba(43, 29, 26, 0.06);
+
+  --affine-brand-color: var(--cm-accent);
+  --affine-primary-color: var(--cm-accent);
+  --affine-primary-color-04: rgba(11, 125, 144, 0.06);
+  --affine-blue-50: #ECF8F9; --affine-blue-100: #DDF0F1; --affine-blue-200: #BCE3E7; --affine-blue-300: #8FD0D8;
+  --affine-blue-400: #4FB5C2; --affine-blue-500: #1D9AAB; --affine-blue-600: #0E8A9E; --affine-blue-700: #0B7D90;
+  --affine-blue-800: #0A6474; --affine-blue-900: #0A4E5A; --affine-blue-950: #06323A; --affine-blue: #0E8A9E;
+
+  --affine-text-emphasis-color: var(--cm-accent);
+  --affine-link-color: var(--cm-accent);
+  --affine-background-primary-color: var(--cm-surface);
+  --affine-background-secondary-color: var(--cm-bg);
+  --affine-background-tertiary-color: var(--cm-surface3);
+  --affine-background-overlay-panel-color: var(--cm-surface);
+  --affine-background-code-block: var(--cm-surface2);
+  --affine-background-modal-color: rgba(43, 29, 26, 0.45);
+  --affine-text-primary-color: var(--cm-text);
+  --affine-text-secondary-color: var(--cm-text2);
+  --affine-text-disable-color: var(--cm-text3);
+  --affine-placeholder-color: var(--cm-text3);
+  --affine-icon-color: var(--cm-text2);
+  --affine-icon-secondary: rgba(90, 71, 64, 0.6);
+  --affine-border-color: var(--cm-border);
+  --affine-divider-color: var(--cm-border);
+  --affine-hover-color: var(--cm-hover);
+  --affine-hover-color-filled: var(--cm-surface3);
+  --affine-success-color: var(--cm-green);
+  --affine-error-color: var(--cm-rose);
+  --affine-warning-color: var(--cm-rose);
+
+  --affine-v2-layer-background-primary: var(--cm-surface);
+  --affine-v2-layer-background-secondary: var(--cm-bg);
+  --affine-v2-layer-background-tertiary: var(--cm-surface3);
+  --affine-v2-layer-background-overlayPanel: var(--cm-surface);
+  --affine-v2-layer-background-codeBlock: var(--cm-surface2);
+  --affine-v2-layer-background-hoverOverlay: var(--cm-hover);
+  --affine-v2-layer-background-translucentUI: rgba(255, 253, 247, 0.85);
+  --affine-v2-layer-background-edgelessGrid: var(--cm-border);
+  --affine-v2-layer-background-linkedDocOnEdgeless: var(--cm-surface);
+  --affine-v2-layer-background-modal: rgba(43, 29, 26, 0.45);
+  --affine-v2-layer-background-error: #FDE2E4;
+  --affine-v2-layer-background-success: #DCF2E7;
+  --affine-v2-layer-background-warning: #FCEFD3;
+  --affine-v2-layer-background-processing: var(--cm-accent-dim);
+  --affine-v2-layer-white: var(--cm-surface);
+  --affine-v2-layer-insideBorder-border: var(--cm-border);
+  --affine-v2-layer-insideBorder-blackBorder: rgba(43, 29, 26, 0.14);
+  --affine-v2-layer-insideBorder-primaryBorder: var(--cm-accent);
+  --affine-v2-text-primary: var(--cm-text);
+  --affine-v2-text-secondary: var(--cm-text2);
+  --affine-v2-text-tertiary: var(--cm-text3);
+  --affine-v2-text-placeholder: var(--cm-text3);
+  --affine-v2-text-disable: var(--cm-text3);
+  --affine-v2-text-emphasis: var(--cm-accent);
+  --affine-v2-text-link: var(--cm-accent);
+  --affine-v2-text-listDotAndNumber: var(--cm-accent);
+  --affine-v2-icon-primary: var(--cm-text2);
+  --affine-v2-icon-secondary: var(--cm-text3);
+  --affine-v2-icon-tertiary: var(--cm-border2);
+  --affine-v2-icon-monotone: var(--cm-text2);
+  --affine-v2-icon-activated: var(--cm-accent);
+  --affine-v2-button-primary: var(--cm-coral);
+  --affine-v2-button-secondary: var(--cm-surface);
+  --affine-v2-button-checkBox: var(--cm-accent);
+  --affine-v2-button-actionActive: rgba(11, 125, 144, 0.1);
+  --affine-v2-button-error: var(--cm-rose);
+  --affine-v2-button-success: var(--cm-green);
+  --affine-v2-button-iconButtonSolid: var(--cm-surface);
+  --affine-v2-button-buttonOverHover: var(--cm-surface);
+  --affine-v2-input-background: var(--cm-surface);
+  --affine-v2-input-border-default: var(--cm-border2);
+  --affine-v2-input-border-active: var(--cm-accent);
+  --affine-v2-input-border-error: var(--cm-rose);
+  --affine-v2-tab-divider-indicator: var(--cm-coral);
+  --affine-v2-tab-tabBackground-default: var(--cm-surface3);
+  --affine-v2-tab-tabBackground-hover: var(--cm-surface3);
+  --affine-v2-tab-tabBackground-active: var(--cm-surface);
+  --affine-v2-switch-switchBackground-background: var(--cm-surface3);
+  --affine-v2-table-focusBorder: var(--cm-accent);
+  --affine-v2-table-indicator-activated: var(--cm-accent);
+  --affine-v2-table-border: rgba(43, 29, 26, 0.14);
+  --affine-v2-status-error: var(--cm-rose);
+  --affine-v2-status-success: var(--cm-green);
+  --affine-v2-toast-iconState-regular: var(--cm-accent);
+  --affine-v2-toast-iconState-success: var(--cm-green);
+  --affine-v2-toast-iconState-error: var(--cm-rose);
+  --affine-v2-tooltips-background: var(--cm-ink);
+  --affine-v2-tooltips-foreground: var(--cm-cream);
+  --affine-v2-tableOfContent-background: var(--cm-surface);
+  --affine-v2-edgeless-note-white: var(--cm-surface);
+  --affine-note-background-white: var(--cm-surface);
+}
+
+/* Dark: deep teal, the night version of the paper look */
+[data-theme='dark']:not(#_) {
+  --cm-bg: #062A31;
+  --cm-surface: #0A3740;
+  --cm-surface2: #0E434D;
+  --cm-surface3: #13505B;
+  --cm-border: #1B5E6A;
+  --cm-border2: #2A7482;
+  --cm-text: #F6EFDF;
+  --cm-text2: #B4D3D1;
+  --cm-text3: #7BA9AA;
+  --cm-accent: #14A3B5;
+  --cm-accent-dim: #0F4A55;
+  --cm-green: #4FD69C;
+  --cm-rose: #FF7782;
+  --cm-amber: #F5B544;
+  --cm-line: #F6EFDF;
+  --cm-pop: rgba(0, 0, 0, 0.45);
+  --cm-hover: rgba(246, 239, 223, 0.08);
+
+  --affine-brand-color: var(--cm-accent);
+  --affine-primary-color: var(--cm-accent);
+  --affine-primary-color-04: rgba(20, 163, 181, 0.1);
+  --affine-blue-50: #BCE3E7; --affine-blue-100: #A7DADF; --affine-blue-200: #8FD0D8; --affine-blue-300: #6CC3CE;
+  --affine-blue-400: #3FB0BF; --affine-blue-500: #1D9AAB; --affine-blue-600: #14A3B5; --affine-blue-700: #0E8A9E;
+  --affine-blue-800: #0B7D90; --affine-blue-900: #0A6474; --affine-blue-950: #06323A; --affine-blue: #14A3B5;
+
+  --affine-text-emphasis-color: var(--cm-accent);
+  --affine-link-color: #5FD3E0;
+  --affine-background-primary-color: var(--cm-surface);
+  --affine-background-secondary-color: var(--cm-bg);
+  --affine-background-tertiary-color: var(--cm-surface3);
+  --affine-background-overlay-panel-color: var(--cm-surface2);
+  --affine-background-code-block: var(--cm-bg);
+  --affine-background-modal-color: rgba(0, 0, 0, 0.55);
+  --affine-text-primary-color: var(--cm-text);
+  --affine-text-secondary-color: var(--cm-text2);
+  --affine-text-disable-color: var(--cm-text3);
+  --affine-placeholder-color: var(--cm-text3);
+  --affine-icon-color: var(--cm-text2);
+  --affine-icon-secondary: rgba(180, 211, 209, 0.6);
+  --affine-border-color: var(--cm-border);
+  --affine-divider-color: var(--cm-border);
+  --affine-hover-color: var(--cm-hover);
+  --affine-hover-color-filled: var(--cm-surface3);
+  --affine-success-color: var(--cm-green);
+  --affine-error-color: var(--cm-rose);
+  --affine-warning-color: var(--cm-rose);
+
+  --affine-v2-layer-background-primary: var(--cm-surface);
+  --affine-v2-layer-background-secondary: var(--cm-bg);
+  --affine-v2-layer-background-tertiary: var(--cm-surface3);
+  --affine-v2-layer-background-overlayPanel: var(--cm-surface2);
+  --affine-v2-layer-background-codeBlock: var(--cm-bg);
+  --affine-v2-layer-background-hoverOverlay: var(--cm-hover);
+  --affine-v2-layer-background-translucentUI: rgba(10, 55, 64, 0.85);
+  --affine-v2-layer-background-edgelessGrid: var(--cm-border);
+  --affine-v2-layer-background-linkedDocOnEdgeless: var(--cm-surface2);
+  --affine-v2-layer-background-modal: rgba(0, 0, 0, 0.55);
+  --affine-v2-layer-background-error: #4A1D24;
+  --affine-v2-layer-background-success: #0F3F33;
+  --affine-v2-layer-background-warning: #463410;
+  --affine-v2-layer-background-processing: var(--cm-accent-dim);
+  --affine-v2-layer-white: var(--cm-bg);
+  --affine-v2-layer-insideBorder-border: var(--cm-border);
+  --affine-v2-layer-insideBorder-blackBorder: rgba(246, 239, 223, 0.12);
+  --affine-v2-layer-insideBorder-primaryBorder: var(--cm-accent);
+  --affine-v2-text-primary: var(--cm-text);
+  --affine-v2-text-secondary: var(--cm-text2);
+  --affine-v2-text-tertiary: var(--cm-text3);
+  --affine-v2-text-placeholder: var(--cm-text3);
+  --affine-v2-text-disable: var(--cm-text3);
+  --affine-v2-text-emphasis: var(--cm-accent);
+  --affine-v2-text-link: #5FD3E0;
+  --affine-v2-text-listDotAndNumber: var(--cm-accent);
+  --affine-v2-icon-primary: var(--cm-text2);
+  --affine-v2-icon-secondary: var(--cm-text3);
+  --affine-v2-icon-tertiary: var(--cm-border2);
+  --affine-v2-icon-monotone: var(--cm-text2);
+  --affine-v2-icon-activated: var(--cm-accent);
+  --affine-v2-button-primary: var(--cm-coral);
+  --affine-v2-button-secondary: var(--cm-surface2);
+  --affine-v2-button-checkBox: var(--cm-accent);
+  --affine-v2-button-actionActive: rgba(20, 163, 181, 0.16);
+  --affine-v2-button-error: var(--cm-rose);
+  --affine-v2-button-success: var(--cm-green);
+  --affine-v2-button-iconButtonSolid: var(--cm-surface2);
+  --affine-v2-button-buttonOverHover: var(--cm-surface3);
+  --affine-v2-input-background: var(--cm-bg);
+  --affine-v2-input-border-default: var(--cm-border2);
+  --affine-v2-input-border-active: var(--cm-accent);
+  --affine-v2-input-border-error: var(--cm-rose);
+  --affine-v2-tab-divider-indicator: var(--cm-coral);
+  --affine-v2-tab-tabBackground-default: var(--cm-surface3);
+  --affine-v2-tab-tabBackground-hover: var(--cm-surface3);
+  --affine-v2-tab-tabBackground-active: var(--cm-surface);
+  --affine-v2-switch-switchBackground-background: var(--cm-surface3);
+  --affine-v2-table-focusBorder: var(--cm-accent);
+  --affine-v2-table-indicator-activated: var(--cm-accent);
+  --affine-v2-table-border: rgba(246, 239, 223, 0.14);
+  --affine-v2-status-error: var(--cm-rose);
+  --affine-v2-status-success: var(--cm-green);
+  --affine-v2-toast-iconState-regular: var(--cm-accent);
+  --affine-v2-toast-iconState-success: var(--cm-green);
+  --affine-v2-toast-iconState-error: var(--cm-rose);
+  --affine-v2-tooltips-background: var(--cm-cream);
+  --affine-v2-tooltips-foreground: var(--cm-ink);
+  --affine-v2-tableOfContent-background: var(--cm-surface);
+  --affine-v2-edgeless-note-white: var(--cm-surface2);
+  --affine-note-background-white: var(--cm-surface2);
+}
+
+/* ── Layer 2: shared pieces ── */
+
+/* Main action buttons: coral with an ink outline and an offset ink shadow, like Pixel */
+button[data-variant='primary'] {
+  background: var(--cm-coral) !important;
+  color: #fff !important;
+  border: 2px solid var(--cm-ink) !important;
+  box-shadow: 2px 2px 0 var(--cm-ink) !important;
+  border-radius: 10px !important;
+  font-weight: 800 !important;
+  transition: transform 0.1s, box-shadow 0.1s;
+}
+button[data-variant='primary']:hover:not([data-disabled]) { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--cm-ink) !important; }
+button[data-variant='primary']:active:not([data-disabled]) { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--cm-ink) !important; }
+button[data-variant='primary'][data-disabled] { opacity: 0.55; box-shadow: none !important; }
+
+/* Other text buttons: paper with an outline */
+button[data-variant='secondary'] {
+  border: 1.5px solid var(--cm-line) !important;
+  border-radius: 10px !important;
+  box-shadow: 2px 2px 0 var(--cm-pop) !important;
+  font-weight: 700 !important;
+}
+button[data-variant='error'] {
+  border: 2px solid var(--cm-ink) !important;
+  box-shadow: 2px 2px 0 var(--cm-ink) !important;
+  border-radius: 10px !important;
+  font-weight: 800 !important;
+}
+
+/* Menus and pop-ups: paper panels */
+[data-radix-menu-content],
+[data-radix-popper-content-wrapper] > [role='menu'],
+[data-radix-popper-content-wrapper] > [role='dialog'],
+[data-radix-popper-content-wrapper] > [role='listbox'] {
+  border: 2px solid var(--cm-line) !important;
+  border-radius: 14px !important;
+  box-shadow: 3px 3px 0 var(--cm-pop) !important;
+  background: var(--cm-surface) !important;
+}
+
+/* Dialogs (settings, confirmations, quick search) */
+[role='dialog'][data-state='open']:not([data-radix-popper-content-wrapper] *),
+[role='dialog'][data-state='entered'] [cmdk-root] {
+  border: 2px solid var(--cm-line) !important;
+  border-radius: 18px !important;
+  box-shadow: 5px 5px 0 var(--cm-pop) !important;
+}
+
+/* Tooltips */
+[role='tooltip'] { font-family: var(--cm-font); font-weight: 700; border-radius: 8px; }
+
+/* Text selection and keyboard focus in ClassMap's teal */
+::selection { background: rgba(14, 138, 158, 0.25); }
+:focus-visible { outline-color: var(--cm-accent); }
+
+/* ── Layer 3: most-seen screens ── */
+
+/* Page titles a touch rounder and bolder */
+doc-title .doc-title-container,
+.doc-title-container {
+  font-family: var(--cm-font) !important;
+  font-weight: 900 !important;
+}
+
+/* The wren as the notebook's picture at the top of the sidebar */
+[data-testid='current-workspace-card'] [data-testid='workspace-avatar'] {
+  background: url(icon-192.png) center / cover no-repeat, var(--cm-teal) !important;
+  border-radius: 6px !important;
+}
+[data-testid='current-workspace-card'] [data-testid='workspace-avatar'] > * { visibility: hidden; }
+[data-testid='current-workspace-card'] [data-testid='workspace-avatar'] + * ,
+[data-testid='current-workspace-card'] span:has(> [data-testid='workspace-avatar']) + div span {
+  font-weight: 800;
+}
+
+/* Sidebar "New folder" and similar small buttons keep the softer outline */
+nav button[data-variant='secondary'] { box-shadow: 1.5px 1.5px 0 var(--cm-pop) !important; }
+
+/* ═══ Phase 4: ClassMap screens ═══ */
+
+/* Pop-ups drawn by the editor (slash menu, format bar, link and colour pickers, whiteboard menus)
+   take their look from these shadow settings: an outline plus an offset "paper" shadow. */
+[data-theme]:not(#_) {
+  --cm-paper-edge: 0 0 0 1.5px var(--cm-line), 3px 3px 0 1.5px var(--cm-pop);
+  --affine-menu-shadow: var(--cm-paper-edge);
+  --affine-overlay-shadow: var(--cm-paper-edge);
+  --affine-overlay-panel-shadow: var(--cm-paper-edge);
+  --affine-popover-shadow: var(--cm-paper-edge);
+  --affine-shadow-2: var(--cm-paper-edge);
+  --affine-shadow-3: 0 0 0 2px var(--cm-line), 5px 5px 0 2px var(--cm-pop);
+  --affine-cmd-shadow: 0 0 0 2px var(--cm-line), 5px 5px 0 2px var(--cm-pop);
+  --affine-toolbar-shadow: 3px 3px 0 var(--cm-pop); /* also used inside drop-shadow(), so no spread */
+  --affine-button-shadow: 2px 2px 0 var(--cm-pop);
+  --affine-active-shadow: 0 0 0 2px rgba(14, 138, 158, 0.35);
+}
+[data-theme='light']:not(#_) { --cm-bar: #0E8A9E; --cm-bar-line: #2B1D1A; }
+[data-theme='dark']:not(#_) { --cm-bar: #0A3740; --cm-bar-line: #000; }
+
+/* Top bar: ClassMap's teal header (as in Pixel), across the sidebar and the page */
+div:has(> .cm-brand),
+div[data-show-switch] {
+  background: var(--cm-bar) !important;
+  border-bottom: 2px solid var(--cm-bar-line) !important;
+  box-sizing: border-box;
+  --affine-icon-color: #fff;
+  --affine-v2-icon-primary: #fff;
+  --affine-v2-icon-secondary: rgba(255, 255, 255, 0.8);
+  --affine-text-primary-color: #fff;
+  --affine-v2-text-primary: #fff;
+  --affine-text-secondary-color: rgba(255, 255, 255, 0.85);
+  --affine-v2-text-secondary: rgba(255, 255, 255, 0.85);
+  --affine-hover-color: rgba(255, 255, 255, 0.16);
+  --affine-v2-layer-background-hoverOverlay: rgba(255, 255, 255, 0.16);
+  --affine-border-color: rgba(255, 255, 255, 0.3);
+  --affine-v2-layer-insideBorder-border: rgba(255, 255, 255, 0.3);
+}
+div:has(> .cm-brand) svg { color: #fff; }
+/* the page / whiteboard switch stays a cream pill on the teal bar */
+div[data-show-switch] [data-testid='switch-page-mode-button'],
+div[data-show-switch] [data-testid='switch-edgeless-mode-button'] {
+  --affine-icon-color: var(--cm-ink);
+}
+
+.cm-brand {
+  display: flex; align-items: center; gap: 7px;
+  margin-right: auto; margin-left: 6px;
+  color: #fff; text-decoration: none;
+  font-family: var(--cm-font); font-weight: 800; font-size: 17px; letter-spacing: -0.01em;
+}
+.cm-brand img { width: 30px; height: auto; filter: drop-shadow(1px 1px 0 rgba(0, 0, 0, 0.25)); }
+.cm-brand-app { font-family: 'Caveat', cursive; font-weight: 700; font-size: 22px; color: #3FE0D0; line-height: 1; margin-left: 1px; }
+.cm-brand:hover .cm-brand-name { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Sidebar: bolder items, the open one sits on a paper chip */
+[data-testid='sliderBar-inner'] a > div[data-active='true'] {
+  border-radius: 10px; font-weight: 800;
+  background: var(--cm-surface) !important;
+  box-shadow: 0 0 0 1.5px var(--cm-line), 2px 2px 0 1.5px var(--cm-pop);
+}
+div:has(> [data-testid='category-divider-collapse-button']) {
+  font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; font-size: 11px;
+}
+/* Empty spots get the handwriting, like Pixel's "A blank page, ready for pixels." */
+[data-testid$='-empty-message'] {
+  font-family: 'Caveat', cursive !important; font-size: 19px !important; font-weight: 700;
+  color: var(--cm-text2) !important;
+}
+
+/* Lists of docs, collections and tags: bold page heading, paper rows on hover */
+[data-testid='all-docs-header'], h1, [class*='headerTitle'] { font-weight: 900; }
+[data-testid^='page-list-item']:hover,
+[data-testid='doc-list-item']:hover {
+  background: var(--cm-surface) !important;
+  box-shadow: 0 0 0 1.5px var(--cm-border2);
+  border-radius: 10px;
+}
+
+/* Settings: bold titles, and the chosen section on a paper chip */
+[data-testid='settings-sidebar'] [data-active='true'],
+[data-testid^='settings-sidebar'] [aria-selected='true'] {
+  background: var(--cm-surface) !important;
+  box-shadow: 0 0 0 1.5px var(--cm-line), 2px 2px 0 1.5px var(--cm-pop);
+  font-weight: 800;
+}
+[data-testid='about-title'] > :first-child,
+[data-testid$='-title'] > div:first-child { font-weight: 900; }
+
+/* Text fields: ink outline when typing */
+input:focus-visible, textarea:focus-visible { outline: 2px solid var(--cm-accent); outline-offset: 1px; }
+
+/* the small + (new page) next to Search keeps a plain look */
+[data-testid='sidebar-new-page-button'] { box-shadow: none !important; }
+
+/* Buttons sitting on the teal bar keep dark text on paper */
+div[data-show-switch] button[data-variant='secondary'] {
+  --affine-text-primary-color: var(--cm-ink);
+  --affine-v2-text-primary: var(--cm-ink);
+  --affine-icon-color: var(--cm-ink);
+  --affine-v2-icon-primary: var(--cm-ink);
+  color: var(--cm-ink) !important;
+  background: var(--cm-cream) !important;
+  border-color: var(--cm-ink) !important;
+}
+/* "New doc" is the main action, coral like "New artwork" in Pixel */
+[data-testid='new-page-button-trigger'] {
+  border-radius: 10px;
+  box-shadow: 2px 2px 0 var(--cm-ink);
+}
+[data-testid='new-page-button-trigger'] > button,
+[data-testid='new-page-button-trigger'] button {
+  --affine-text-primary-color: #fff;
+  --affine-v2-text-primary: #fff;
+  --affine-icon-color: #fff;
+  --affine-v2-icon-primary: #fff;
+  background: var(--cm-coral) !important;
+  color: #fff !important;
+  border: 2px solid var(--cm-ink) !important;
+  border-radius: 10px !important;
+  font-weight: 800 !important;
+}
