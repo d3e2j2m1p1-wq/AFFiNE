@@ -1,5 +1,5 @@
 diff --git a/blocksuite/affine/blocks/embed/src/embed-youtube-block/embed-youtube-block.ts b/blocksuite/affine/blocks/embed/src/embed-youtube-block/embed-youtube-block.ts
-index 72fa417ac9240da9499db059949d499c1b336336..30b0567d84aa2d8bf585548ca3b7905e3ef577d5 100644
+index 72fa417..30b0567 100644
 --- a/blocksuite/affine/blocks/embed/src/embed-youtube-block/embed-youtube-block.ts
 +++ b/blocksuite/affine/blocks/embed/src/embed-youtube-block/embed-youtube-block.ts
 @@ -135,7 +135,8 @@ export class EmbedYoutubeBlockComponent extends EmbedBlockComponent<
@@ -13,7 +13,7 @@ index 72fa417ac9240da9499db059949d499c1b336336..30b0567d84aa2d8bf585548ca3b7905e
                            allow="fullscreen; autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
                            sandbox="allow-scripts allow-same-origin allow-presentation"
 diff --git a/blocksuite/affine/components/src/toolbar/styles.ts b/blocksuite/affine/components/src/toolbar/styles.ts
-index c0d378d74a90da911d51d4ea9c0dc7a48b2324ff..b97b69f02e956eb466c1ba540c7c58147d0a0afd 100644
+index c0d378d..b97b69f 100644
 --- a/blocksuite/affine/components/src/toolbar/styles.ts
 +++ b/blocksuite/affine/components/src/toolbar/styles.ts
 @@ -25,7 +25,11 @@ const toolbarColorKeys: Array<keyof AffineCssVariables> = [
@@ -42,7 +42,7 @@ index c0d378d74a90da911d51d4ea9c0dc7a48b2324ff..b97b69f02e956eb466c1ba540c7c5814
    }
  `;
 diff --git a/blocksuite/affine/model/src/themes/default.ts b/blocksuite/affine/model/src/themes/default.ts
-index 3b358521a12074f4963dbb8f61d97f8163ed819d..13cfec9ff792daf7cb11fad304b6992f91ee8dd1 100644
+index 3b35852..13cfec9 100644
 --- a/blocksuite/affine/model/src/themes/default.ts
 +++ b/blocksuite/affine/model/src/themes/default.ts
 @@ -45,7 +45,8 @@ const NoteBackgroundColorMap = {
@@ -56,10 +56,10 @@ index 3b358521a12074f4963dbb8f61d97f8163ed819d..13cfec9ff792daf7cb11fad304b6992f
  } as const;
  
 diff --git a/blocksuite/affine/widgets/linked-doc/src/transformers/zip.ts b/blocksuite/affine/widgets/linked-doc/src/transformers/zip.ts
-index 5aaf22575294d49eaee7ab8921de9933a956a25d..099e699823ba46b7b2b1e9c473d8cb87f4d4d7ac 100644
+index 5aaf225..b020dca 100644
 --- a/blocksuite/affine/widgets/linked-doc/src/transformers/zip.ts
 +++ b/blocksuite/affine/widgets/linked-doc/src/transformers/zip.ts
-@@ -11,7 +11,9 @@ import { download, Unzip, Zip } from './utils.js';
+@@ -11,8 +11,21 @@ import { download, Unzip, Zip } from './utils.js';
  async function exportDocs(
    collection: Workspace,
    schema: Schema,
@@ -68,19 +68,40 @@ index 5aaf22575294d49eaee7ab8921de9933a956a25d..099e699823ba46b7b2b1e9c473d8cb87
 +  // ClassMap Notes: lets a full backup get a readable file name
 +  fileName?: string
  ) {
++  const downloadBlob = await exportDocsToBlob(collection, schema, docs);
++  // Use the collection id as the zip file name
++  return download(downloadBlob, fileName ?? `${collection.id}.bs.zip`);
++}
++
++// ClassMap Notes: the same .zip, kept in memory (for Send to another device)
++async function exportDocsToBlob(
++  collection: Workspace,
++  schema: Schema,
++  docs: Store[]
++): Promise<Blob> {
    const zip = new Zip();
    const job = new Transformer({
-@@ -71,7 +73,7 @@ async function exportDocs(
+     schema,
+@@ -69,9 +82,7 @@ async function exportDocs(
+     console.warn(`Failed to process ${failures.length} blobs:`, failures);
+   }
  
-   const downloadBlob = await zip.generate();
-   // Use the collection id as the zip file name
+-  const downloadBlob = await zip.generate();
+-  // Use the collection id as the zip file name
 -  return download(downloadBlob, `${collection.id}.bs.zip`);
-+  return download(downloadBlob, fileName ?? `${collection.id}.bs.zip`);
++  return zip.generate();
  }
  
  async function importDocs(
+@@ -168,5 +179,6 @@ async function importDocs(
+ 
+ export const ZipTransformer = {
+   exportDocs,
++  exportDocsToBlob,
+   importDocs,
+ };
 diff --git a/packages/frontend/apps/web/src/app.tsx b/packages/frontend/apps/web/src/app.tsx
-index 289fc4577168fa37821fee6313356109f5123326..bcfeb37fb922a2a4f9bbe81833d300f7fa658321 100644
+index 289fc45..bcfeb37 100644
 --- a/packages/frontend/apps/web/src/app.tsx
 +++ b/packages/frontend/apps/web/src/app.tsx
 @@ -53,6 +53,10 @@ window.addEventListener('blur', () => {
@@ -95,7 +116,7 @@ index 289fc4577168fa37821fee6313356109f5123326..bcfeb37fb922a2a4f9bbe81833d300f7
  configureCommonModules(framework);
  configureBrowserWorkbenchModule(framework);
 diff --git a/packages/frontend/core/src/blocksuite/block-suite-header/menu/index.tsx b/packages/frontend/core/src/blocksuite/block-suite-header/menu/index.tsx
-index 9437bda07c7c7083e913b1ab3db86f85c7887d08..07885bc5815a2f31835eb15e6fe2bf93872f7c66 100644
+index 9437bda..07885bc 100644
 --- a/packages/frontend/core/src/blocksuite/block-suite-header/menu/index.tsx
 +++ b/packages/frontend/core/src/blocksuite/block-suite-header/menu/index.tsx
 @@ -49,6 +49,7 @@ import { useCallback, useState } from 'react';
@@ -131,7 +152,7 @@ index 9437bda07c7c7083e913b1ab3db86f85c7887d08..07885bc5815a2f31835eb15e6fe2bf93
        {!isJournal && (
          <MenuItem
 diff --git a/packages/frontend/core/src/blocksuite/view-extensions/link-preview-service/link-preview-service.ts b/packages/frontend/core/src/blocksuite/view-extensions/link-preview-service/link-preview-service.ts
-index 5c94c37ef11715127c93e5a41cf370604ccff6cf..220153d4e5b7f4a0c452720ffdd6f73f0da618ef 100644
+index 5c94c37..220153d 100644
 --- a/packages/frontend/core/src/blocksuite/view-extensions/link-preview-service/link-preview-service.ts
 +++ b/packages/frontend/core/src/blocksuite/view-extensions/link-preview-service/link-preview-service.ts
 @@ -6,8 +6,10 @@ import {
@@ -178,10 +199,10 @@ index 5c94c37ef11715127c93e5a41cf370604ccff6cf..220153d4e5b7f4a0c452720ffdd6f73f
  }
 diff --git a/packages/frontend/core/src/components/classmap/backup-panel.tsx b/packages/frontend/core/src/components/classmap/backup-panel.tsx
 new file mode 100644
-index 0000000000000000000000000000000000000000..a44e85723ba2cd2cebf778a26561e882bbfc7fa2
+index 0000000..8ad337f
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/backup-panel.tsx
-@@ -0,0 +1,123 @@
+@@ -0,0 +1,135 @@
 +// ClassMap Notes: Settings → Notebook → Storage. Back up the notebook to a file and restore it.
 +import { Button, notify } from '@affine/component';
 +import {
@@ -195,6 +216,7 @@ index 0000000000000000000000000000000000000000..a44e85723ba2cd2cebf778a26561e882
 +import { classmapLanguage } from '../../modules/cloud/local-only';
 +import { WorkspaceService } from '../../modules/workspace';
 +import { backupNotebook, lastBackupAt, restoreNotebook } from './backup';
++import { openClassMapShare } from './share-dialog';
 +
 +const t =
 +  classmapLanguage() === 'es'
@@ -219,6 +241,9 @@ index 0000000000000000000000000000000000000000..a44e85723ba2cd2cebf778a26561e882
 +        saved: (n: number) => `Copia guardada (${n} páginas) en tus Descargas.`,
 +        restored: (n: number) => `${n} páginas restauradas.`,
 +        failed: 'Algo salió mal. Inténtalo de nuevo.',
++        share: 'Enviar o recibir',
++        shareDesc:
++          'Pasa este cuaderno (o una página) a otro dispositivo con un código. Se cifra antes de salir.',
 +      }
 +    : {
 +        title: 'Backups',
@@ -241,6 +266,9 @@ index 0000000000000000000000000000000000000000..a44e85723ba2cd2cebf778a26561e882
 +        saved: (n: number) => `Backup saved (${n} pages) to your Downloads.`,
 +        restored: (n: number) => `${n} pages restored.`,
 +        failed: 'Something went wrong. Please try again.',
++        share: 'Send or receive',
++        shareDesc:
++          'Move this notebook (or one page) to another device with a code. Locked before it leaves.',
 +      };
 +
 +export const ClassMapBackupPanel = () => {
@@ -300,6 +328,11 @@ index 0000000000000000000000000000000000000000..a44e85723ba2cd2cebf778a26561e882
 +            {t.restore}
 +          </Button>
 +        </SettingRow>
++        <SettingRow name={t.share} desc={t.shareDesc}>
++          <Button onClick={() => openClassMapShare()} data-testid="cm-share-settings">
++            {t.share}
++          </Button>
++        </SettingRow>
 +        <SettingRow name={t.keep} desc={t.keepDesc(persisted)} />
 +      </SettingWrapper>
 +    </>
@@ -307,7 +340,7 @@ index 0000000000000000000000000000000000000000..a44e85723ba2cd2cebf778a26561e882
 +};
 diff --git a/packages/frontend/core/src/components/classmap/backup.ts b/packages/frontend/core/src/components/classmap/backup.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..73f575f88d1ddcc693c6ca52cbe1252219b7a0a9
+index 0000000..73f575f
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/backup.ts
 @@ -0,0 +1,95 @@
@@ -408,13 +441,14 @@ index 0000000000000000000000000000000000000000..73f575f88d1ddcc693c6ca52cbe12522
 +}
 diff --git a/packages/frontend/core/src/components/classmap/classmap-extras.tsx b/packages/frontend/core/src/components/classmap/classmap-extras.tsx
 new file mode 100644
-index 0000000000000000000000000000000000000000..c51e856d70926490b9344c759061e646211be4ea
+index 0000000..a8ff1df
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/classmap-extras.tsx
-@@ -0,0 +1,118 @@
+@@ -0,0 +1,120 @@
 +// ClassMap Notes: things that run quietly while a notebook is open.
 +//  • adds the teacher templates once per notebook
 +//  • reminds the teacher to back up every two weeks (a note in the corner, never a pop-up)
++//  • hosts Send or receive (and opens it for a receive link)
 +import { notify } from '@affine/component';
 +import { useLiveData, useService } from '@toeverything/infra';
 +import { useEffect } from 'react';
@@ -422,6 +456,7 @@ index 0000000000000000000000000000000000000000..c51e856d70926490b9344c759061e646
 +import { classmapLanguage } from '../../modules/cloud/local-only';
 +import { WorkspaceService } from '../../modules/workspace';
 +import { backupNotebook, firstSeenAt, lastBackupAt } from './backup';
++import { ClassMapShareHost } from './share-dialog';
 +import { installClassMapTemplates } from './templates';
 +
 +const DAY = 24 * 60 * 60 * 1000;
@@ -528,11 +563,3241 @@ index 0000000000000000000000000000000000000000..c51e856d70926490b9344c759061e646
 +    return () => clearTimeout(timer);
 +  }, [workspace, name]);
 +
-+  return null;
++  return <ClassMapShareHost />;
++};
+diff --git a/packages/frontend/core/src/components/classmap/notes-share.ts b/packages/frontend/core/src/components/classmap/notes-share.ts
+new file mode 100644
+index 0000000..0faff25
+--- /dev/null
++++ b/packages/frontend/core/src/components/classmap/notes-share.ts
+@@ -0,0 +1,117 @@
++// ClassMap Notes: what Send to another device sends, and how what arrives is added.
++// A page, or a whole notebook, travels as the same .zip the backups use (pages, pictures, files),
++// so receiving works exactly like Restore a backup: pages are added, nothing is deleted.
++import { ZipTransformer } from '@blocksuite/affine/widgets/linked-doc';
++
++import {
++  getAFFiNEWorkspaceSchema,
++  type Workspace,
++} from '../../modules/workspace';
++import { b64, deviceName, unb64 } from './transfer';
++
++export const NOTES_KIND = 'classmap-notes';
++// Big enough for a notebook full of photos; past this a backup file is the better way
++export const MAX_BYTES = 60 * 1024 * 1024;
++
++export type NotesPayload = {
++  app: 'ClassMap Notes';
++  kind: typeof NOTES_KIND;
++  v: 1;
++  from: string;
++  sentAt: number;
++  scope: 'page' | 'notebook';
++  title: string;
++  pages: number;
++  zip: string; // base64
++};
++
++async function storesFor(workspace: Workspace, ids: string[] | null) {
++  const collection = workspace.docCollection;
++  const trashed = new Set(
++    collection.meta.docMetas.filter(m => m.trash).map(m => m.id)
++  );
++  const stores = [];
++  for (const doc of collection.docs.values()) {
++    if (trashed.has(doc.id)) continue;
++    if (ids && !ids.includes(doc.id)) continue;
++    const store = doc.getStore();
++    if (!store.loaded) store.load();
++    await workspace.engine.doc.waitForDocLoaded(doc.id);
++    stores.push(store);
++  }
++  return stores;
++}
++
++/** One page as the same .zip, for ClassMap Slides (Make slides from this page). */
++export async function pageZipBlob(
++  workspace: Workspace,
++  pageId: string
++): Promise<{ blob: Blob; title: string }> {
++  const stores = await storesFor(workspace, [pageId]);
++  if (!stores.length) throw new Error('empty');
++  const blob = await ZipTransformer.exportDocsToBlob(
++    workspace.docCollection,
++    getAFFiNEWorkspaceSchema(),
++    stores
++  );
++  const title =
++    workspace.docCollection.meta.docMetas.find(m => m.id === pageId)?.title ||
++    '';
++  return { blob, title };
++}
++
++/** One page (pageId) or the whole notebook (no pageId), ready to send. */
++export async function buildPayload(
++  workspace: Workspace,
++  notebookName: string,
++  pageId?: string
++): Promise<{ payload: NotesPayload; bytes: number }> {
++  const stores = await storesFor(workspace, pageId ? [pageId] : null);
++  if (!stores.length) throw new Error('empty');
++  const blob = await ZipTransformer.exportDocsToBlob(
++    workspace.docCollection,
++    getAFFiNEWorkspaceSchema(),
++    stores
++  );
++  const title = pageId
++    ? workspace.docCollection.meta.docMetas.find(m => m.id === pageId)
++        ?.title || ''
++    : notebookName;
++  const buf = await blob.arrayBuffer();
++  return {
++    bytes: buf.byteLength,
++    payload: {
++      app: 'ClassMap Notes',
++      kind: NOTES_KIND,
++      v: 1,
++      from: deviceName(),
++      sentAt: Date.now(),
++      scope: pageId ? 'page' : 'notebook',
++      title,
++      pages: stores.length,
++      zip: b64(buf),
++    },
++  };
++}
++
++export function isNotesPayload(p: any): p is NotesPayload {
++  return (
++    !!p &&
++    p.kind === NOTES_KIND &&
++    typeof p.zip === 'string' &&
++    typeof p.pages === 'number'
++  );
++}
++
++/** Adds the sent pages to this notebook. Returns the new pages' ids. */
++export async function addReceived(
++  workspace: Workspace,
++  p: NotesPayload
++): Promise<string[]> {
++  const docs = await ZipTransformer.importDocs(
++    workspace.docCollection,
++    getAFFiNEWorkspaceSchema(),
++    new Blob([unb64(p.zip)], { type: 'application/zip' })
++  );
++  return docs.filter(Boolean).map(d => d!.id);
++}
+diff --git a/packages/frontend/core/src/components/classmap/qrcode-generator.d.ts b/packages/frontend/core/src/components/classmap/qrcode-generator.d.ts
+new file mode 100644
+index 0000000..da4e5fa
+--- /dev/null
++++ b/packages/frontend/core/src/components/classmap/qrcode-generator.d.ts
+@@ -0,0 +1,8 @@
++// Types for the vendored qrcode-generator (only what ClassMap Notes uses)
++interface QRCode {
++  addData(data: string): void;
++  make(): void;
++  createSvgTag(opts: { cellSize?: number; margin?: number; scalable?: boolean }): string;
++}
++declare function qrcode(typeNumber: number, errorCorrectionLevel: 'L' | 'M' | 'Q' | 'H'): QRCode;
++export default qrcode;
+diff --git a/packages/frontend/core/src/components/classmap/qrcode-generator.js b/packages/frontend/core/src/components/classmap/qrcode-generator.js
+new file mode 100644
+index 0000000..cd3c6b5
+--- /dev/null
++++ b/packages/frontend/core/src/components/classmap/qrcode-generator.js
+@@ -0,0 +1,2292 @@
++// Vendored from qrcode-generator 1.4.4 (MIT, Copyright (c) 2009 Kazuhiko Arase), used for the Send code.
++/* eslint-disable */
++//---------------------------------------------------------------------
++//
++// QR Code Generator for JavaScript
++//
++// Copyright (c) 2009 Kazuhiko Arase
++//
++// URL: http://www.d-project.com/
++//
++// Licensed under the MIT license:
++//  http://www.opensource.org/licenses/mit-license.php
++//
++// The word 'QR Code' is registered trademark of
++// DENSO WAVE INCORPORATED
++//  http://www.denso-wave.com/qrcode/faqpatent-e.html
++//
++//---------------------------------------------------------------------
++
++var qrcode = function() {
++
++  //---------------------------------------------------------------------
++  // qrcode
++  //---------------------------------------------------------------------
++
++  /**
++   * qrcode
++   * @param typeNumber 1 to 40
++   * @param errorCorrectionLevel 'L','M','Q','H'
++   */
++  var qrcode = function(typeNumber, errorCorrectionLevel) {
++
++    var PAD0 = 0xEC;
++    var PAD1 = 0x11;
++
++    var _typeNumber = typeNumber;
++    var _errorCorrectionLevel = QRErrorCorrectionLevel[errorCorrectionLevel];
++    var _modules = null;
++    var _moduleCount = 0;
++    var _dataCache = null;
++    var _dataList = [];
++
++    var _this = {};
++
++    var makeImpl = function(test, maskPattern) {
++
++      _moduleCount = _typeNumber * 4 + 17;
++      _modules = function(moduleCount) {
++        var modules = new Array(moduleCount);
++        for (var row = 0; row < moduleCount; row += 1) {
++          modules[row] = new Array(moduleCount);
++          for (var col = 0; col < moduleCount; col += 1) {
++            modules[row][col] = null;
++          }
++        }
++        return modules;
++      }(_moduleCount);
++
++      setupPositionProbePattern(0, 0);
++      setupPositionProbePattern(_moduleCount - 7, 0);
++      setupPositionProbePattern(0, _moduleCount - 7);
++      setupPositionAdjustPattern();
++      setupTimingPattern();
++      setupTypeInfo(test, maskPattern);
++
++      if (_typeNumber >= 7) {
++        setupTypeNumber(test);
++      }
++
++      if (_dataCache == null) {
++        _dataCache = createData(_typeNumber, _errorCorrectionLevel, _dataList);
++      }
++
++      mapData(_dataCache, maskPattern);
++    };
++
++    var setupPositionProbePattern = function(row, col) {
++
++      for (var r = -1; r <= 7; r += 1) {
++
++        if (row + r <= -1 || _moduleCount <= row + r) continue;
++
++        for (var c = -1; c <= 7; c += 1) {
++
++          if (col + c <= -1 || _moduleCount <= col + c) continue;
++
++          if ( (0 <= r && r <= 6 && (c == 0 || c == 6) )
++              || (0 <= c && c <= 6 && (r == 0 || r == 6) )
++              || (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
++            _modules[row + r][col + c] = true;
++          } else {
++            _modules[row + r][col + c] = false;
++          }
++        }
++      }
++    };
++
++    var getBestMaskPattern = function() {
++
++      var minLostPoint = 0;
++      var pattern = 0;
++
++      for (var i = 0; i < 8; i += 1) {
++
++        makeImpl(true, i);
++
++        var lostPoint = QRUtil.getLostPoint(_this);
++
++        if (i == 0 || minLostPoint > lostPoint) {
++          minLostPoint = lostPoint;
++          pattern = i;
++        }
++      }
++
++      return pattern;
++    };
++
++    var setupTimingPattern = function() {
++
++      for (var r = 8; r < _moduleCount - 8; r += 1) {
++        if (_modules[r][6] != null) {
++          continue;
++        }
++        _modules[r][6] = (r % 2 == 0);
++      }
++
++      for (var c = 8; c < _moduleCount - 8; c += 1) {
++        if (_modules[6][c] != null) {
++          continue;
++        }
++        _modules[6][c] = (c % 2 == 0);
++      }
++    };
++
++    var setupPositionAdjustPattern = function() {
++
++      var pos = QRUtil.getPatternPosition(_typeNumber);
++
++      for (var i = 0; i < pos.length; i += 1) {
++
++        for (var j = 0; j < pos.length; j += 1) {
++
++          var row = pos[i];
++          var col = pos[j];
++
++          if (_modules[row][col] != null) {
++            continue;
++          }
++
++          for (var r = -2; r <= 2; r += 1) {
++
++            for (var c = -2; c <= 2; c += 1) {
++
++              if (r == -2 || r == 2 || c == -2 || c == 2
++                  || (r == 0 && c == 0) ) {
++                _modules[row + r][col + c] = true;
++              } else {
++                _modules[row + r][col + c] = false;
++              }
++            }
++          }
++        }
++      }
++    };
++
++    var setupTypeNumber = function(test) {
++
++      var bits = QRUtil.getBCHTypeNumber(_typeNumber);
++
++      for (var i = 0; i < 18; i += 1) {
++        var mod = (!test && ( (bits >> i) & 1) == 1);
++        _modules[Math.floor(i / 3)][i % 3 + _moduleCount - 8 - 3] = mod;
++      }
++
++      for (var i = 0; i < 18; i += 1) {
++        var mod = (!test && ( (bits >> i) & 1) == 1);
++        _modules[i % 3 + _moduleCount - 8 - 3][Math.floor(i / 3)] = mod;
++      }
++    };
++
++    var setupTypeInfo = function(test, maskPattern) {
++
++      var data = (_errorCorrectionLevel << 3) | maskPattern;
++      var bits = QRUtil.getBCHTypeInfo(data);
++
++      // vertical
++      for (var i = 0; i < 15; i += 1) {
++
++        var mod = (!test && ( (bits >> i) & 1) == 1);
++
++        if (i < 6) {
++          _modules[i][8] = mod;
++        } else if (i < 8) {
++          _modules[i + 1][8] = mod;
++        } else {
++          _modules[_moduleCount - 15 + i][8] = mod;
++        }
++      }
++
++      // horizontal
++      for (var i = 0; i < 15; i += 1) {
++
++        var mod = (!test && ( (bits >> i) & 1) == 1);
++
++        if (i < 8) {
++          _modules[8][_moduleCount - i - 1] = mod;
++        } else if (i < 9) {
++          _modules[8][15 - i - 1 + 1] = mod;
++        } else {
++          _modules[8][15 - i - 1] = mod;
++        }
++      }
++
++      // fixed module
++      _modules[_moduleCount - 8][8] = (!test);
++    };
++
++    var mapData = function(data, maskPattern) {
++
++      var inc = -1;
++      var row = _moduleCount - 1;
++      var bitIndex = 7;
++      var byteIndex = 0;
++      var maskFunc = QRUtil.getMaskFunction(maskPattern);
++
++      for (var col = _moduleCount - 1; col > 0; col -= 2) {
++
++        if (col == 6) col -= 1;
++
++        while (true) {
++
++          for (var c = 0; c < 2; c += 1) {
++
++            if (_modules[row][col - c] == null) {
++
++              var dark = false;
++
++              if (byteIndex < data.length) {
++                dark = ( ( (data[byteIndex] >>> bitIndex) & 1) == 1);
++              }
++
++              var mask = maskFunc(row, col - c);
++
++              if (mask) {
++                dark = !dark;
++              }
++
++              _modules[row][col - c] = dark;
++              bitIndex -= 1;
++
++              if (bitIndex == -1) {
++                byteIndex += 1;
++                bitIndex = 7;
++              }
++            }
++          }
++
++          row += inc;
++
++          if (row < 0 || _moduleCount <= row) {
++            row -= inc;
++            inc = -inc;
++            break;
++          }
++        }
++      }
++    };
++
++    var createBytes = function(buffer, rsBlocks) {
++
++      var offset = 0;
++
++      var maxDcCount = 0;
++      var maxEcCount = 0;
++
++      var dcdata = new Array(rsBlocks.length);
++      var ecdata = new Array(rsBlocks.length);
++
++      for (var r = 0; r < rsBlocks.length; r += 1) {
++
++        var dcCount = rsBlocks[r].dataCount;
++        var ecCount = rsBlocks[r].totalCount - dcCount;
++
++        maxDcCount = Math.max(maxDcCount, dcCount);
++        maxEcCount = Math.max(maxEcCount, ecCount);
++
++        dcdata[r] = new Array(dcCount);
++
++        for (var i = 0; i < dcdata[r].length; i += 1) {
++          dcdata[r][i] = 0xff & buffer.getBuffer()[i + offset];
++        }
++        offset += dcCount;
++
++        var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
++        var rawPoly = qrPolynomial(dcdata[r], rsPoly.getLength() - 1);
++
++        var modPoly = rawPoly.mod(rsPoly);
++        ecdata[r] = new Array(rsPoly.getLength() - 1);
++        for (var i = 0; i < ecdata[r].length; i += 1) {
++          var modIndex = i + modPoly.getLength() - ecdata[r].length;
++          ecdata[r][i] = (modIndex >= 0)? modPoly.getAt(modIndex) : 0;
++        }
++      }
++
++      var totalCodeCount = 0;
++      for (var i = 0; i < rsBlocks.length; i += 1) {
++        totalCodeCount += rsBlocks[i].totalCount;
++      }
++
++      var data = new Array(totalCodeCount);
++      var index = 0;
++
++      for (var i = 0; i < maxDcCount; i += 1) {
++        for (var r = 0; r < rsBlocks.length; r += 1) {
++          if (i < dcdata[r].length) {
++            data[index] = dcdata[r][i];
++            index += 1;
++          }
++        }
++      }
++
++      for (var i = 0; i < maxEcCount; i += 1) {
++        for (var r = 0; r < rsBlocks.length; r += 1) {
++          if (i < ecdata[r].length) {
++            data[index] = ecdata[r][i];
++            index += 1;
++          }
++        }
++      }
++
++      return data;
++    };
++
++    var createData = function(typeNumber, errorCorrectionLevel, dataList) {
++
++      var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectionLevel);
++
++      var buffer = qrBitBuffer();
++
++      for (var i = 0; i < dataList.length; i += 1) {
++        var data = dataList[i];
++        buffer.put(data.getMode(), 4);
++        buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
++        data.write(buffer);
++      }
++
++      // calc num max data.
++      var totalDataCount = 0;
++      for (var i = 0; i < rsBlocks.length; i += 1) {
++        totalDataCount += rsBlocks[i].dataCount;
++      }
++
++      if (buffer.getLengthInBits() > totalDataCount * 8) {
++        throw 'code length overflow. ('
++          + buffer.getLengthInBits()
++          + '>'
++          + totalDataCount * 8
++          + ')';
++      }
++
++      // end code
++      if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
++        buffer.put(0, 4);
++      }
++
++      // padding
++      while (buffer.getLengthInBits() % 8 != 0) {
++        buffer.putBit(false);
++      }
++
++      // padding
++      while (true) {
++
++        if (buffer.getLengthInBits() >= totalDataCount * 8) {
++          break;
++        }
++        buffer.put(PAD0, 8);
++
++        if (buffer.getLengthInBits() >= totalDataCount * 8) {
++          break;
++        }
++        buffer.put(PAD1, 8);
++      }
++
++      return createBytes(buffer, rsBlocks);
++    };
++
++    _this.addData = function(data, mode) {
++
++      mode = mode || 'Byte';
++
++      var newData = null;
++
++      switch(mode) {
++      case 'Numeric' :
++        newData = qrNumber(data);
++        break;
++      case 'Alphanumeric' :
++        newData = qrAlphaNum(data);
++        break;
++      case 'Byte' :
++        newData = qr8BitByte(data);
++        break;
++      case 'Kanji' :
++        newData = qrKanji(data);
++        break;
++      default :
++        throw 'mode:' + mode;
++      }
++
++      _dataList.push(newData);
++      _dataCache = null;
++    };
++
++    _this.isDark = function(row, col) {
++      if (row < 0 || _moduleCount <= row || col < 0 || _moduleCount <= col) {
++        throw row + ',' + col;
++      }
++      return _modules[row][col];
++    };
++
++    _this.getModuleCount = function() {
++      return _moduleCount;
++    };
++
++    _this.make = function() {
++      if (_typeNumber < 1) {
++        var typeNumber = 1;
++
++        for (; typeNumber < 40; typeNumber++) {
++          var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, _errorCorrectionLevel);
++          var buffer = qrBitBuffer();
++
++          for (var i = 0; i < _dataList.length; i++) {
++            var data = _dataList[i];
++            buffer.put(data.getMode(), 4);
++            buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
++            data.write(buffer);
++          }
++
++          var totalDataCount = 0;
++          for (var i = 0; i < rsBlocks.length; i++) {
++            totalDataCount += rsBlocks[i].dataCount;
++          }
++
++          if (buffer.getLengthInBits() <= totalDataCount * 8) {
++            break;
++          }
++        }
++
++        _typeNumber = typeNumber;
++      }
++
++      makeImpl(false, getBestMaskPattern() );
++    };
++
++    _this.createTableTag = function(cellSize, margin) {
++
++      cellSize = cellSize || 2;
++      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
++
++      var qrHtml = '';
++
++      qrHtml += '<table style="';
++      qrHtml += ' border-width: 0px; border-style: none;';
++      qrHtml += ' border-collapse: collapse;';
++      qrHtml += ' padding: 0px; margin: ' + margin + 'px;';
++      qrHtml += '">';
++      qrHtml += '<tbody>';
++
++      for (var r = 0; r < _this.getModuleCount(); r += 1) {
++
++        qrHtml += '<tr>';
++
++        for (var c = 0; c < _this.getModuleCount(); c += 1) {
++          qrHtml += '<td style="';
++          qrHtml += ' border-width: 0px; border-style: none;';
++          qrHtml += ' border-collapse: collapse;';
++          qrHtml += ' padding: 0px; margin: 0px;';
++          qrHtml += ' width: ' + cellSize + 'px;';
++          qrHtml += ' height: ' + cellSize + 'px;';
++          qrHtml += ' background-color: ';
++          qrHtml += _this.isDark(r, c)? '#000000' : '#ffffff';
++          qrHtml += ';';
++          qrHtml += '"/>';
++        }
++
++        qrHtml += '</tr>';
++      }
++
++      qrHtml += '</tbody>';
++      qrHtml += '</table>';
++
++      return qrHtml;
++    };
++
++    _this.createSvgTag = function(cellSize, margin, alt, title) {
++
++      var opts = {};
++      if (typeof arguments[0] == 'object') {
++        // Called by options.
++        opts = arguments[0];
++        // overwrite cellSize and margin.
++        cellSize = opts.cellSize;
++        margin = opts.margin;
++        alt = opts.alt;
++        title = opts.title;
++      }
++
++      cellSize = cellSize || 2;
++      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
++
++      // Compose alt property surrogate
++      alt = (typeof alt === 'string') ? {text: alt} : alt || {};
++      alt.text = alt.text || null;
++      alt.id = (alt.text) ? alt.id || 'qrcode-description' : null;
++
++      // Compose title property surrogate
++      title = (typeof title === 'string') ? {text: title} : title || {};
++      title.text = title.text || null;
++      title.id = (title.text) ? title.id || 'qrcode-title' : null;
++
++      var size = _this.getModuleCount() * cellSize + margin * 2;
++      var c, mc, r, mr, qrSvg='', rect;
++
++      rect = 'l' + cellSize + ',0 0,' + cellSize +
++        ' -' + cellSize + ',0 0,-' + cellSize + 'z ';
++
++      qrSvg += '<svg version="1.1" xmlns="http://www.w3.org/2000/svg"';
++      qrSvg += !opts.scalable ? ' width="' + size + 'px" height="' + size + 'px"' : '';
++      qrSvg += ' viewBox="0 0 ' + size + ' ' + size + '" ';
++      qrSvg += ' preserveAspectRatio="xMinYMin meet"';
++      qrSvg += (title.text || alt.text) ? ' role="img" aria-labelledby="' +
++          escapeXml([title.id, alt.id].join(' ').trim() ) + '"' : '';
++      qrSvg += '>';
++      qrSvg += (title.text) ? '<title id="' + escapeXml(title.id) + '">' +
++          escapeXml(title.text) + '</title>' : '';
++      qrSvg += (alt.text) ? '<description id="' + escapeXml(alt.id) + '">' +
++          escapeXml(alt.text) + '</description>' : '';
++      qrSvg += '<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>';
++      qrSvg += '<path d="';
++
++      for (r = 0; r < _this.getModuleCount(); r += 1) {
++        mr = r * cellSize + margin;
++        for (c = 0; c < _this.getModuleCount(); c += 1) {
++          if (_this.isDark(r, c) ) {
++            mc = c*cellSize+margin;
++            qrSvg += 'M' + mc + ',' + mr + rect;
++          }
++        }
++      }
++
++      qrSvg += '" stroke="transparent" fill="black"/>';
++      qrSvg += '</svg>';
++
++      return qrSvg;
++    };
++
++    _this.createDataURL = function(cellSize, margin) {
++
++      cellSize = cellSize || 2;
++      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
++
++      var size = _this.getModuleCount() * cellSize + margin * 2;
++      var min = margin;
++      var max = size - margin;
++
++      return createDataURL(size, size, function(x, y) {
++        if (min <= x && x < max && min <= y && y < max) {
++          var c = Math.floor( (x - min) / cellSize);
++          var r = Math.floor( (y - min) / cellSize);
++          return _this.isDark(r, c)? 0 : 1;
++        } else {
++          return 1;
++        }
++      } );
++    };
++
++    _this.createImgTag = function(cellSize, margin, alt) {
++
++      cellSize = cellSize || 2;
++      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
++
++      var size = _this.getModuleCount() * cellSize + margin * 2;
++
++      var img = '';
++      img += '<img';
++      img += '\u0020src="';
++      img += _this.createDataURL(cellSize, margin);
++      img += '"';
++      img += '\u0020width="';
++      img += size;
++      img += '"';
++      img += '\u0020height="';
++      img += size;
++      img += '"';
++      if (alt) {
++        img += '\u0020alt="';
++        img += escapeXml(alt);
++        img += '"';
++      }
++      img += '/>';
++
++      return img;
++    };
++
++    var escapeXml = function(s) {
++      var escaped = '';
++      for (var i = 0; i < s.length; i += 1) {
++        var c = s.charAt(i);
++        switch(c) {
++        case '<': escaped += '&lt;'; break;
++        case '>': escaped += '&gt;'; break;
++        case '&': escaped += '&amp;'; break;
++        case '"': escaped += '&quot;'; break;
++        default : escaped += c; break;
++        }
++      }
++      return escaped;
++    };
++
++    var _createHalfASCII = function(margin) {
++      var cellSize = 1;
++      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
++
++      var size = _this.getModuleCount() * cellSize + margin * 2;
++      var min = margin;
++      var max = size - margin;
++
++      var y, x, r1, r2, p;
++
++      var blocks = {
++        '██': '█',
++        '█ ': '▀',
++        ' █': '▄',
++        '  ': ' '
++      };
++
++      var blocksLastLineNoMargin = {
++        '██': '▀',
++        '█ ': '▀',
++        ' █': ' ',
++        '  ': ' '
++      };
++
++      var ascii = '';
++      for (y = 0; y < size; y += 2) {
++        r1 = Math.floor((y - min) / cellSize);
++        r2 = Math.floor((y + 1 - min) / cellSize);
++        for (x = 0; x < size; x += 1) {
++          p = '█';
++
++          if (min <= x && x < max && min <= y && y < max && _this.isDark(r1, Math.floor((x - min) / cellSize))) {
++            p = ' ';
++          }
++
++          if (min <= x && x < max && min <= y+1 && y+1 < max && _this.isDark(r2, Math.floor((x - min) / cellSize))) {
++            p += ' ';
++          }
++          else {
++            p += '█';
++          }
++
++          // Output 2 characters per pixel, to create full square. 1 character per pixels gives only half width of square.
++          ascii += (margin < 1 && y+1 >= max) ? blocksLastLineNoMargin[p] : blocks[p];
++        }
++
++        ascii += '\n';
++      }
++
++      if (size % 2 && margin > 0) {
++        return ascii.substring(0, ascii.length - size - 1) + Array(size+1).join('▀');
++      }
++
++      return ascii.substring(0, ascii.length-1);
++    };
++
++    _this.createASCII = function(cellSize, margin) {
++      cellSize = cellSize || 1;
++
++      if (cellSize < 2) {
++        return _createHalfASCII(margin);
++      }
++
++      cellSize -= 1;
++      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
++
++      var size = _this.getModuleCount() * cellSize + margin * 2;
++      var min = margin;
++      var max = size - margin;
++
++      var y, x, r, p;
++
++      var white = Array(cellSize+1).join('██');
++      var black = Array(cellSize+1).join('  ');
++
++      var ascii = '';
++      var line = '';
++      for (y = 0; y < size; y += 1) {
++        r = Math.floor( (y - min) / cellSize);
++        line = '';
++        for (x = 0; x < size; x += 1) {
++          p = 1;
++
++          if (min <= x && x < max && min <= y && y < max && _this.isDark(r, Math.floor((x - min) / cellSize))) {
++            p = 0;
++          }
++
++          // Output 2 characters per pixel, to create full square. 1 character per pixels gives only half width of square.
++          line += p ? white : black;
++        }
++
++        for (r = 0; r < cellSize; r += 1) {
++          ascii += line + '\n';
++        }
++      }
++
++      return ascii.substring(0, ascii.length-1);
++    };
++
++    _this.renderTo2dContext = function(context, cellSize) {
++      cellSize = cellSize || 2;
++      var length = _this.getModuleCount();
++      for (var row = 0; row < length; row++) {
++        for (var col = 0; col < length; col++) {
++          context.fillStyle = _this.isDark(row, col) ? 'black' : 'white';
++          context.fillRect(row * cellSize, col * cellSize, cellSize, cellSize);
++        }
++      }
++    }
++
++    return _this;
++  };
++
++  //---------------------------------------------------------------------
++  // qrcode.stringToBytes
++  //---------------------------------------------------------------------
++
++  qrcode.stringToBytesFuncs = {
++    'default' : function(s) {
++      var bytes = [];
++      for (var i = 0; i < s.length; i += 1) {
++        var c = s.charCodeAt(i);
++        bytes.push(c & 0xff);
++      }
++      return bytes;
++    }
++  };
++
++  qrcode.stringToBytes = qrcode.stringToBytesFuncs['default'];
++
++  //---------------------------------------------------------------------
++  // qrcode.createStringToBytes
++  //---------------------------------------------------------------------
++
++  /**
++   * @param unicodeData base64 string of byte array.
++   * [16bit Unicode],[16bit Bytes], ...
++   * @param numChars
++   */
++  qrcode.createStringToBytes = function(unicodeData, numChars) {
++
++    // create conversion map.
++
++    var unicodeMap = function() {
++
++      var bin = base64DecodeInputStream(unicodeData);
++      var read = function() {
++        var b = bin.read();
++        if (b == -1) throw 'eof';
++        return b;
++      };
++
++      var count = 0;
++      var unicodeMap = {};
++      while (true) {
++        var b0 = bin.read();
++        if (b0 == -1) break;
++        var b1 = read();
++        var b2 = read();
++        var b3 = read();
++        var k = String.fromCharCode( (b0 << 8) | b1);
++        var v = (b2 << 8) | b3;
++        unicodeMap[k] = v;
++        count += 1;
++      }
++      if (count != numChars) {
++        throw count + ' != ' + numChars;
++      }
++
++      return unicodeMap;
++    }();
++
++    var unknownChar = '?'.charCodeAt(0);
++
++    return function(s) {
++      var bytes = [];
++      for (var i = 0; i < s.length; i += 1) {
++        var c = s.charCodeAt(i);
++        if (c < 128) {
++          bytes.push(c);
++        } else {
++          var b = unicodeMap[s.charAt(i)];
++          if (typeof b == 'number') {
++            if ( (b & 0xff) == b) {
++              // 1byte
++              bytes.push(b);
++            } else {
++              // 2bytes
++              bytes.push(b >>> 8);
++              bytes.push(b & 0xff);
++            }
++          } else {
++            bytes.push(unknownChar);
++          }
++        }
++      }
++      return bytes;
++    };
++  };
++
++  //---------------------------------------------------------------------
++  // QRMode
++  //---------------------------------------------------------------------
++
++  var QRMode = {
++    MODE_NUMBER :    1 << 0,
++    MODE_ALPHA_NUM : 1 << 1,
++    MODE_8BIT_BYTE : 1 << 2,
++    MODE_KANJI :     1 << 3
++  };
++
++  //---------------------------------------------------------------------
++  // QRErrorCorrectionLevel
++  //---------------------------------------------------------------------
++
++  var QRErrorCorrectionLevel = {
++    L : 1,
++    M : 0,
++    Q : 3,
++    H : 2
++  };
++
++  //---------------------------------------------------------------------
++  // QRMaskPattern
++  //---------------------------------------------------------------------
++
++  var QRMaskPattern = {
++    PATTERN000 : 0,
++    PATTERN001 : 1,
++    PATTERN010 : 2,
++    PATTERN011 : 3,
++    PATTERN100 : 4,
++    PATTERN101 : 5,
++    PATTERN110 : 6,
++    PATTERN111 : 7
++  };
++
++  //---------------------------------------------------------------------
++  // QRUtil
++  //---------------------------------------------------------------------
++
++  var QRUtil = function() {
++
++    var PATTERN_POSITION_TABLE = [
++      [],
++      [6, 18],
++      [6, 22],
++      [6, 26],
++      [6, 30],
++      [6, 34],
++      [6, 22, 38],
++      [6, 24, 42],
++      [6, 26, 46],
++      [6, 28, 50],
++      [6, 30, 54],
++      [6, 32, 58],
++      [6, 34, 62],
++      [6, 26, 46, 66],
++      [6, 26, 48, 70],
++      [6, 26, 50, 74],
++      [6, 30, 54, 78],
++      [6, 30, 56, 82],
++      [6, 30, 58, 86],
++      [6, 34, 62, 90],
++      [6, 28, 50, 72, 94],
++      [6, 26, 50, 74, 98],
++      [6, 30, 54, 78, 102],
++      [6, 28, 54, 80, 106],
++      [6, 32, 58, 84, 110],
++      [6, 30, 58, 86, 114],
++      [6, 34, 62, 90, 118],
++      [6, 26, 50, 74, 98, 122],
++      [6, 30, 54, 78, 102, 126],
++      [6, 26, 52, 78, 104, 130],
++      [6, 30, 56, 82, 108, 134],
++      [6, 34, 60, 86, 112, 138],
++      [6, 30, 58, 86, 114, 142],
++      [6, 34, 62, 90, 118, 146],
++      [6, 30, 54, 78, 102, 126, 150],
++      [6, 24, 50, 76, 102, 128, 154],
++      [6, 28, 54, 80, 106, 132, 158],
++      [6, 32, 58, 84, 110, 136, 162],
++      [6, 26, 54, 82, 110, 138, 166],
++      [6, 30, 58, 86, 114, 142, 170]
++    ];
++    var G15 = (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0);
++    var G18 = (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0);
++    var G15_MASK = (1 << 14) | (1 << 12) | (1 << 10) | (1 << 4) | (1 << 1);
++
++    var _this = {};
++
++    var getBCHDigit = function(data) {
++      var digit = 0;
++      while (data != 0) {
++        digit += 1;
++        data >>>= 1;
++      }
++      return digit;
++    };
++
++    _this.getBCHTypeInfo = function(data) {
++      var d = data << 10;
++      while (getBCHDigit(d) - getBCHDigit(G15) >= 0) {
++        d ^= (G15 << (getBCHDigit(d) - getBCHDigit(G15) ) );
++      }
++      return ( (data << 10) | d) ^ G15_MASK;
++    };
++
++    _this.getBCHTypeNumber = function(data) {
++      var d = data << 12;
++      while (getBCHDigit(d) - getBCHDigit(G18) >= 0) {
++        d ^= (G18 << (getBCHDigit(d) - getBCHDigit(G18) ) );
++      }
++      return (data << 12) | d;
++    };
++
++    _this.getPatternPosition = function(typeNumber) {
++      return PATTERN_POSITION_TABLE[typeNumber - 1];
++    };
++
++    _this.getMaskFunction = function(maskPattern) {
++
++      switch (maskPattern) {
++
++      case QRMaskPattern.PATTERN000 :
++        return function(i, j) { return (i + j) % 2 == 0; };
++      case QRMaskPattern.PATTERN001 :
++        return function(i, j) { return i % 2 == 0; };
++      case QRMaskPattern.PATTERN010 :
++        return function(i, j) { return j % 3 == 0; };
++      case QRMaskPattern.PATTERN011 :
++        return function(i, j) { return (i + j) % 3 == 0; };
++      case QRMaskPattern.PATTERN100 :
++        return function(i, j) { return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 == 0; };
++      case QRMaskPattern.PATTERN101 :
++        return function(i, j) { return (i * j) % 2 + (i * j) % 3 == 0; };
++      case QRMaskPattern.PATTERN110 :
++        return function(i, j) { return ( (i * j) % 2 + (i * j) % 3) % 2 == 0; };
++      case QRMaskPattern.PATTERN111 :
++        return function(i, j) { return ( (i * j) % 3 + (i + j) % 2) % 2 == 0; };
++
++      default :
++        throw 'bad maskPattern:' + maskPattern;
++      }
++    };
++
++    _this.getErrorCorrectPolynomial = function(errorCorrectLength) {
++      var a = qrPolynomial([1], 0);
++      for (var i = 0; i < errorCorrectLength; i += 1) {
++        a = a.multiply(qrPolynomial([1, QRMath.gexp(i)], 0) );
++      }
++      return a;
++    };
++
++    _this.getLengthInBits = function(mode, type) {
++
++      if (1 <= type && type < 10) {
++
++        // 1 - 9
++
++        switch(mode) {
++        case QRMode.MODE_NUMBER    : return 10;
++        case QRMode.MODE_ALPHA_NUM : return 9;
++        case QRMode.MODE_8BIT_BYTE : return 8;
++        case QRMode.MODE_KANJI     : return 8;
++        default :
++          throw 'mode:' + mode;
++        }
++
++      } else if (type < 27) {
++
++        // 10 - 26
++
++        switch(mode) {
++        case QRMode.MODE_NUMBER    : return 12;
++        case QRMode.MODE_ALPHA_NUM : return 11;
++        case QRMode.MODE_8BIT_BYTE : return 16;
++        case QRMode.MODE_KANJI     : return 10;
++        default :
++          throw 'mode:' + mode;
++        }
++
++      } else if (type < 41) {
++
++        // 27 - 40
++
++        switch(mode) {
++        case QRMode.MODE_NUMBER    : return 14;
++        case QRMode.MODE_ALPHA_NUM : return 13;
++        case QRMode.MODE_8BIT_BYTE : return 16;
++        case QRMode.MODE_KANJI     : return 12;
++        default :
++          throw 'mode:' + mode;
++        }
++
++      } else {
++        throw 'type:' + type;
++      }
++    };
++
++    _this.getLostPoint = function(qrcode) {
++
++      var moduleCount = qrcode.getModuleCount();
++
++      var lostPoint = 0;
++
++      // LEVEL1
++
++      for (var row = 0; row < moduleCount; row += 1) {
++        for (var col = 0; col < moduleCount; col += 1) {
++
++          var sameCount = 0;
++          var dark = qrcode.isDark(row, col);
++
++          for (var r = -1; r <= 1; r += 1) {
++
++            if (row + r < 0 || moduleCount <= row + r) {
++              continue;
++            }
++
++            for (var c = -1; c <= 1; c += 1) {
++
++              if (col + c < 0 || moduleCount <= col + c) {
++                continue;
++              }
++
++              if (r == 0 && c == 0) {
++                continue;
++              }
++
++              if (dark == qrcode.isDark(row + r, col + c) ) {
++                sameCount += 1;
++              }
++            }
++          }
++
++          if (sameCount > 5) {
++            lostPoint += (3 + sameCount - 5);
++          }
++        }
++      };
++
++      // LEVEL2
++
++      for (var row = 0; row < moduleCount - 1; row += 1) {
++        for (var col = 0; col < moduleCount - 1; col += 1) {
++          var count = 0;
++          if (qrcode.isDark(row, col) ) count += 1;
++          if (qrcode.isDark(row + 1, col) ) count += 1;
++          if (qrcode.isDark(row, col + 1) ) count += 1;
++          if (qrcode.isDark(row + 1, col + 1) ) count += 1;
++          if (count == 0 || count == 4) {
++            lostPoint += 3;
++          }
++        }
++      }
++
++      // LEVEL3
++
++      for (var row = 0; row < moduleCount; row += 1) {
++        for (var col = 0; col < moduleCount - 6; col += 1) {
++          if (qrcode.isDark(row, col)
++              && !qrcode.isDark(row, col + 1)
++              &&  qrcode.isDark(row, col + 2)
++              &&  qrcode.isDark(row, col + 3)
++              &&  qrcode.isDark(row, col + 4)
++              && !qrcode.isDark(row, col + 5)
++              &&  qrcode.isDark(row, col + 6) ) {
++            lostPoint += 40;
++          }
++        }
++      }
++
++      for (var col = 0; col < moduleCount; col += 1) {
++        for (var row = 0; row < moduleCount - 6; row += 1) {
++          if (qrcode.isDark(row, col)
++              && !qrcode.isDark(row + 1, col)
++              &&  qrcode.isDark(row + 2, col)
++              &&  qrcode.isDark(row + 3, col)
++              &&  qrcode.isDark(row + 4, col)
++              && !qrcode.isDark(row + 5, col)
++              &&  qrcode.isDark(row + 6, col) ) {
++            lostPoint += 40;
++          }
++        }
++      }
++
++      // LEVEL4
++
++      var darkCount = 0;
++
++      for (var col = 0; col < moduleCount; col += 1) {
++        for (var row = 0; row < moduleCount; row += 1) {
++          if (qrcode.isDark(row, col) ) {
++            darkCount += 1;
++          }
++        }
++      }
++
++      var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
++      lostPoint += ratio * 10;
++
++      return lostPoint;
++    };
++
++    return _this;
++  }();
++
++  //---------------------------------------------------------------------
++  // QRMath
++  //---------------------------------------------------------------------
++
++  var QRMath = function() {
++
++    var EXP_TABLE = new Array(256);
++    var LOG_TABLE = new Array(256);
++
++    // initialize tables
++    for (var i = 0; i < 8; i += 1) {
++      EXP_TABLE[i] = 1 << i;
++    }
++    for (var i = 8; i < 256; i += 1) {
++      EXP_TABLE[i] = EXP_TABLE[i - 4]
++        ^ EXP_TABLE[i - 5]
++        ^ EXP_TABLE[i - 6]
++        ^ EXP_TABLE[i - 8];
++    }
++    for (var i = 0; i < 255; i += 1) {
++      LOG_TABLE[EXP_TABLE[i] ] = i;
++    }
++
++    var _this = {};
++
++    _this.glog = function(n) {
++
++      if (n < 1) {
++        throw 'glog(' + n + ')';
++      }
++
++      return LOG_TABLE[n];
++    };
++
++    _this.gexp = function(n) {
++
++      while (n < 0) {
++        n += 255;
++      }
++
++      while (n >= 256) {
++        n -= 255;
++      }
++
++      return EXP_TABLE[n];
++    };
++
++    return _this;
++  }();
++
++  //---------------------------------------------------------------------
++  // qrPolynomial
++  //---------------------------------------------------------------------
++
++  function qrPolynomial(num, shift) {
++
++    if (typeof num.length == 'undefined') {
++      throw num.length + '/' + shift;
++    }
++
++    var _num = function() {
++      var offset = 0;
++      while (offset < num.length && num[offset] == 0) {
++        offset += 1;
++      }
++      var _num = new Array(num.length - offset + shift);
++      for (var i = 0; i < num.length - offset; i += 1) {
++        _num[i] = num[i + offset];
++      }
++      return _num;
++    }();
++
++    var _this = {};
++
++    _this.getAt = function(index) {
++      return _num[index];
++    };
++
++    _this.getLength = function() {
++      return _num.length;
++    };
++
++    _this.multiply = function(e) {
++
++      var num = new Array(_this.getLength() + e.getLength() - 1);
++
++      for (var i = 0; i < _this.getLength(); i += 1) {
++        for (var j = 0; j < e.getLength(); j += 1) {
++          num[i + j] ^= QRMath.gexp(QRMath.glog(_this.getAt(i) ) + QRMath.glog(e.getAt(j) ) );
++        }
++      }
++
++      return qrPolynomial(num, 0);
++    };
++
++    _this.mod = function(e) {
++
++      if (_this.getLength() - e.getLength() < 0) {
++        return _this;
++      }
++
++      var ratio = QRMath.glog(_this.getAt(0) ) - QRMath.glog(e.getAt(0) );
++
++      var num = new Array(_this.getLength() );
++      for (var i = 0; i < _this.getLength(); i += 1) {
++        num[i] = _this.getAt(i);
++      }
++
++      for (var i = 0; i < e.getLength(); i += 1) {
++        num[i] ^= QRMath.gexp(QRMath.glog(e.getAt(i) ) + ratio);
++      }
++
++      // recursive call
++      return qrPolynomial(num, 0).mod(e);
++    };
++
++    return _this;
++  };
++
++  //---------------------------------------------------------------------
++  // QRRSBlock
++  //---------------------------------------------------------------------
++
++  var QRRSBlock = function() {
++
++    var RS_BLOCK_TABLE = [
++
++      // L
++      // M
++      // Q
++      // H
++
++      // 1
++      [1, 26, 19],
++      [1, 26, 16],
++      [1, 26, 13],
++      [1, 26, 9],
++
++      // 2
++      [1, 44, 34],
++      [1, 44, 28],
++      [1, 44, 22],
++      [1, 44, 16],
++
++      // 3
++      [1, 70, 55],
++      [1, 70, 44],
++      [2, 35, 17],
++      [2, 35, 13],
++
++      // 4
++      [1, 100, 80],
++      [2, 50, 32],
++      [2, 50, 24],
++      [4, 25, 9],
++
++      // 5
++      [1, 134, 108],
++      [2, 67, 43],
++      [2, 33, 15, 2, 34, 16],
++      [2, 33, 11, 2, 34, 12],
++
++      // 6
++      [2, 86, 68],
++      [4, 43, 27],
++      [4, 43, 19],
++      [4, 43, 15],
++
++      // 7
++      [2, 98, 78],
++      [4, 49, 31],
++      [2, 32, 14, 4, 33, 15],
++      [4, 39, 13, 1, 40, 14],
++
++      // 8
++      [2, 121, 97],
++      [2, 60, 38, 2, 61, 39],
++      [4, 40, 18, 2, 41, 19],
++      [4, 40, 14, 2, 41, 15],
++
++      // 9
++      [2, 146, 116],
++      [3, 58, 36, 2, 59, 37],
++      [4, 36, 16, 4, 37, 17],
++      [4, 36, 12, 4, 37, 13],
++
++      // 10
++      [2, 86, 68, 2, 87, 69],
++      [4, 69, 43, 1, 70, 44],
++      [6, 43, 19, 2, 44, 20],
++      [6, 43, 15, 2, 44, 16],
++
++      // 11
++      [4, 101, 81],
++      [1, 80, 50, 4, 81, 51],
++      [4, 50, 22, 4, 51, 23],
++      [3, 36, 12, 8, 37, 13],
++
++      // 12
++      [2, 116, 92, 2, 117, 93],
++      [6, 58, 36, 2, 59, 37],
++      [4, 46, 20, 6, 47, 21],
++      [7, 42, 14, 4, 43, 15],
++
++      // 13
++      [4, 133, 107],
++      [8, 59, 37, 1, 60, 38],
++      [8, 44, 20, 4, 45, 21],
++      [12, 33, 11, 4, 34, 12],
++
++      // 14
++      [3, 145, 115, 1, 146, 116],
++      [4, 64, 40, 5, 65, 41],
++      [11, 36, 16, 5, 37, 17],
++      [11, 36, 12, 5, 37, 13],
++
++      // 15
++      [5, 109, 87, 1, 110, 88],
++      [5, 65, 41, 5, 66, 42],
++      [5, 54, 24, 7, 55, 25],
++      [11, 36, 12, 7, 37, 13],
++
++      // 16
++      [5, 122, 98, 1, 123, 99],
++      [7, 73, 45, 3, 74, 46],
++      [15, 43, 19, 2, 44, 20],
++      [3, 45, 15, 13, 46, 16],
++
++      // 17
++      [1, 135, 107, 5, 136, 108],
++      [10, 74, 46, 1, 75, 47],
++      [1, 50, 22, 15, 51, 23],
++      [2, 42, 14, 17, 43, 15],
++
++      // 18
++      [5, 150, 120, 1, 151, 121],
++      [9, 69, 43, 4, 70, 44],
++      [17, 50, 22, 1, 51, 23],
++      [2, 42, 14, 19, 43, 15],
++
++      // 19
++      [3, 141, 113, 4, 142, 114],
++      [3, 70, 44, 11, 71, 45],
++      [17, 47, 21, 4, 48, 22],
++      [9, 39, 13, 16, 40, 14],
++
++      // 20
++      [3, 135, 107, 5, 136, 108],
++      [3, 67, 41, 13, 68, 42],
++      [15, 54, 24, 5, 55, 25],
++      [15, 43, 15, 10, 44, 16],
++
++      // 21
++      [4, 144, 116, 4, 145, 117],
++      [17, 68, 42],
++      [17, 50, 22, 6, 51, 23],
++      [19, 46, 16, 6, 47, 17],
++
++      // 22
++      [2, 139, 111, 7, 140, 112],
++      [17, 74, 46],
++      [7, 54, 24, 16, 55, 25],
++      [34, 37, 13],
++
++      // 23
++      [4, 151, 121, 5, 152, 122],
++      [4, 75, 47, 14, 76, 48],
++      [11, 54, 24, 14, 55, 25],
++      [16, 45, 15, 14, 46, 16],
++
++      // 24
++      [6, 147, 117, 4, 148, 118],
++      [6, 73, 45, 14, 74, 46],
++      [11, 54, 24, 16, 55, 25],
++      [30, 46, 16, 2, 47, 17],
++
++      // 25
++      [8, 132, 106, 4, 133, 107],
++      [8, 75, 47, 13, 76, 48],
++      [7, 54, 24, 22, 55, 25],
++      [22, 45, 15, 13, 46, 16],
++
++      // 26
++      [10, 142, 114, 2, 143, 115],
++      [19, 74, 46, 4, 75, 47],
++      [28, 50, 22, 6, 51, 23],
++      [33, 46, 16, 4, 47, 17],
++
++      // 27
++      [8, 152, 122, 4, 153, 123],
++      [22, 73, 45, 3, 74, 46],
++      [8, 53, 23, 26, 54, 24],
++      [12, 45, 15, 28, 46, 16],
++
++      // 28
++      [3, 147, 117, 10, 148, 118],
++      [3, 73, 45, 23, 74, 46],
++      [4, 54, 24, 31, 55, 25],
++      [11, 45, 15, 31, 46, 16],
++
++      // 29
++      [7, 146, 116, 7, 147, 117],
++      [21, 73, 45, 7, 74, 46],
++      [1, 53, 23, 37, 54, 24],
++      [19, 45, 15, 26, 46, 16],
++
++      // 30
++      [5, 145, 115, 10, 146, 116],
++      [19, 75, 47, 10, 76, 48],
++      [15, 54, 24, 25, 55, 25],
++      [23, 45, 15, 25, 46, 16],
++
++      // 31
++      [13, 145, 115, 3, 146, 116],
++      [2, 74, 46, 29, 75, 47],
++      [42, 54, 24, 1, 55, 25],
++      [23, 45, 15, 28, 46, 16],
++
++      // 32
++      [17, 145, 115],
++      [10, 74, 46, 23, 75, 47],
++      [10, 54, 24, 35, 55, 25],
++      [19, 45, 15, 35, 46, 16],
++
++      // 33
++      [17, 145, 115, 1, 146, 116],
++      [14, 74, 46, 21, 75, 47],
++      [29, 54, 24, 19, 55, 25],
++      [11, 45, 15, 46, 46, 16],
++
++      // 34
++      [13, 145, 115, 6, 146, 116],
++      [14, 74, 46, 23, 75, 47],
++      [44, 54, 24, 7, 55, 25],
++      [59, 46, 16, 1, 47, 17],
++
++      // 35
++      [12, 151, 121, 7, 152, 122],
++      [12, 75, 47, 26, 76, 48],
++      [39, 54, 24, 14, 55, 25],
++      [22, 45, 15, 41, 46, 16],
++
++      // 36
++      [6, 151, 121, 14, 152, 122],
++      [6, 75, 47, 34, 76, 48],
++      [46, 54, 24, 10, 55, 25],
++      [2, 45, 15, 64, 46, 16],
++
++      // 37
++      [17, 152, 122, 4, 153, 123],
++      [29, 74, 46, 14, 75, 47],
++      [49, 54, 24, 10, 55, 25],
++      [24, 45, 15, 46, 46, 16],
++
++      // 38
++      [4, 152, 122, 18, 153, 123],
++      [13, 74, 46, 32, 75, 47],
++      [48, 54, 24, 14, 55, 25],
++      [42, 45, 15, 32, 46, 16],
++
++      // 39
++      [20, 147, 117, 4, 148, 118],
++      [40, 75, 47, 7, 76, 48],
++      [43, 54, 24, 22, 55, 25],
++      [10, 45, 15, 67, 46, 16],
++
++      // 40
++      [19, 148, 118, 6, 149, 119],
++      [18, 75, 47, 31, 76, 48],
++      [34, 54, 24, 34, 55, 25],
++      [20, 45, 15, 61, 46, 16]
++    ];
++
++    var qrRSBlock = function(totalCount, dataCount) {
++      var _this = {};
++      _this.totalCount = totalCount;
++      _this.dataCount = dataCount;
++      return _this;
++    };
++
++    var _this = {};
++
++    var getRsBlockTable = function(typeNumber, errorCorrectionLevel) {
++
++      switch(errorCorrectionLevel) {
++      case QRErrorCorrectionLevel.L :
++        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
++      case QRErrorCorrectionLevel.M :
++        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
++      case QRErrorCorrectionLevel.Q :
++        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
++      case QRErrorCorrectionLevel.H :
++        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
++      default :
++        return undefined;
++      }
++    };
++
++    _this.getRSBlocks = function(typeNumber, errorCorrectionLevel) {
++
++      var rsBlock = getRsBlockTable(typeNumber, errorCorrectionLevel);
++
++      if (typeof rsBlock == 'undefined') {
++        throw 'bad rs block @ typeNumber:' + typeNumber +
++            '/errorCorrectionLevel:' + errorCorrectionLevel;
++      }
++
++      var length = rsBlock.length / 3;
++
++      var list = [];
++
++      for (var i = 0; i < length; i += 1) {
++
++        var count = rsBlock[i * 3 + 0];
++        var totalCount = rsBlock[i * 3 + 1];
++        var dataCount = rsBlock[i * 3 + 2];
++
++        for (var j = 0; j < count; j += 1) {
++          list.push(qrRSBlock(totalCount, dataCount) );
++        }
++      }
++
++      return list;
++    };
++
++    return _this;
++  }();
++
++  //---------------------------------------------------------------------
++  // qrBitBuffer
++  //---------------------------------------------------------------------
++
++  var qrBitBuffer = function() {
++
++    var _buffer = [];
++    var _length = 0;
++
++    var _this = {};
++
++    _this.getBuffer = function() {
++      return _buffer;
++    };
++
++    _this.getAt = function(index) {
++      var bufIndex = Math.floor(index / 8);
++      return ( (_buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
++    };
++
++    _this.put = function(num, length) {
++      for (var i = 0; i < length; i += 1) {
++        _this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
++      }
++    };
++
++    _this.getLengthInBits = function() {
++      return _length;
++    };
++
++    _this.putBit = function(bit) {
++
++      var bufIndex = Math.floor(_length / 8);
++      if (_buffer.length <= bufIndex) {
++        _buffer.push(0);
++      }
++
++      if (bit) {
++        _buffer[bufIndex] |= (0x80 >>> (_length % 8) );
++      }
++
++      _length += 1;
++    };
++
++    return _this;
++  };
++
++  //---------------------------------------------------------------------
++  // qrNumber
++  //---------------------------------------------------------------------
++
++  var qrNumber = function(data) {
++
++    var _mode = QRMode.MODE_NUMBER;
++    var _data = data;
++
++    var _this = {};
++
++    _this.getMode = function() {
++      return _mode;
++    };
++
++    _this.getLength = function(buffer) {
++      return _data.length;
++    };
++
++    _this.write = function(buffer) {
++
++      var data = _data;
++
++      var i = 0;
++
++      while (i + 2 < data.length) {
++        buffer.put(strToNum(data.substring(i, i + 3) ), 10);
++        i += 3;
++      }
++
++      if (i < data.length) {
++        if (data.length - i == 1) {
++          buffer.put(strToNum(data.substring(i, i + 1) ), 4);
++        } else if (data.length - i == 2) {
++          buffer.put(strToNum(data.substring(i, i + 2) ), 7);
++        }
++      }
++    };
++
++    var strToNum = function(s) {
++      var num = 0;
++      for (var i = 0; i < s.length; i += 1) {
++        num = num * 10 + chatToNum(s.charAt(i) );
++      }
++      return num;
++    };
++
++    var chatToNum = function(c) {
++      if ('0' <= c && c <= '9') {
++        return c.charCodeAt(0) - '0'.charCodeAt(0);
++      }
++      throw 'illegal char :' + c;
++    };
++
++    return _this;
++  };
++
++  //---------------------------------------------------------------------
++  // qrAlphaNum
++  //---------------------------------------------------------------------
++
++  var qrAlphaNum = function(data) {
++
++    var _mode = QRMode.MODE_ALPHA_NUM;
++    var _data = data;
++
++    var _this = {};
++
++    _this.getMode = function() {
++      return _mode;
++    };
++
++    _this.getLength = function(buffer) {
++      return _data.length;
++    };
++
++    _this.write = function(buffer) {
++
++      var s = _data;
++
++      var i = 0;
++
++      while (i + 1 < s.length) {
++        buffer.put(
++          getCode(s.charAt(i) ) * 45 +
++          getCode(s.charAt(i + 1) ), 11);
++        i += 2;
++      }
++
++      if (i < s.length) {
++        buffer.put(getCode(s.charAt(i) ), 6);
++      }
++    };
++
++    var getCode = function(c) {
++
++      if ('0' <= c && c <= '9') {
++        return c.charCodeAt(0) - '0'.charCodeAt(0);
++      } else if ('A' <= c && c <= 'Z') {
++        return c.charCodeAt(0) - 'A'.charCodeAt(0) + 10;
++      } else {
++        switch (c) {
++        case ' ' : return 36;
++        case '$' : return 37;
++        case '%' : return 38;
++        case '*' : return 39;
++        case '+' : return 40;
++        case '-' : return 41;
++        case '.' : return 42;
++        case '/' : return 43;
++        case ':' : return 44;
++        default :
++          throw 'illegal char :' + c;
++        }
++      }
++    };
++
++    return _this;
++  };
++
++  //---------------------------------------------------------------------
++  // qr8BitByte
++  //---------------------------------------------------------------------
++
++  var qr8BitByte = function(data) {
++
++    var _mode = QRMode.MODE_8BIT_BYTE;
++    var _data = data;
++    var _bytes = qrcode.stringToBytes(data);
++
++    var _this = {};
++
++    _this.getMode = function() {
++      return _mode;
++    };
++
++    _this.getLength = function(buffer) {
++      return _bytes.length;
++    };
++
++    _this.write = function(buffer) {
++      for (var i = 0; i < _bytes.length; i += 1) {
++        buffer.put(_bytes[i], 8);
++      }
++    };
++
++    return _this;
++  };
++
++  //---------------------------------------------------------------------
++  // qrKanji
++  //---------------------------------------------------------------------
++
++  var qrKanji = function(data) {
++
++    var _mode = QRMode.MODE_KANJI;
++    var _data = data;
++
++    var stringToBytes = qrcode.stringToBytesFuncs['SJIS'];
++    if (!stringToBytes) {
++      throw 'sjis not supported.';
++    }
++    !function(c, code) {
++      // self test for sjis support.
++      var test = stringToBytes(c);
++      if (test.length != 2 || ( (test[0] << 8) | test[1]) != code) {
++        throw 'sjis not supported.';
++      }
++    }('\u53cb', 0x9746);
++
++    var _bytes = stringToBytes(data);
++
++    var _this = {};
++
++    _this.getMode = function() {
++      return _mode;
++    };
++
++    _this.getLength = function(buffer) {
++      return ~~(_bytes.length / 2);
++    };
++
++    _this.write = function(buffer) {
++
++      var data = _bytes;
++
++      var i = 0;
++
++      while (i + 1 < data.length) {
++
++        var c = ( (0xff & data[i]) << 8) | (0xff & data[i + 1]);
++
++        if (0x8140 <= c && c <= 0x9FFC) {
++          c -= 0x8140;
++        } else if (0xE040 <= c && c <= 0xEBBF) {
++          c -= 0xC140;
++        } else {
++          throw 'illegal char at ' + (i + 1) + '/' + c;
++        }
++
++        c = ( (c >>> 8) & 0xff) * 0xC0 + (c & 0xff);
++
++        buffer.put(c, 13);
++
++        i += 2;
++      }
++
++      if (i < data.length) {
++        throw 'illegal char at ' + (i + 1);
++      }
++    };
++
++    return _this;
++  };
++
++  //=====================================================================
++  // GIF Support etc.
++  //
++
++  //---------------------------------------------------------------------
++  // byteArrayOutputStream
++  //---------------------------------------------------------------------
++
++  var byteArrayOutputStream = function() {
++
++    var _bytes = [];
++
++    var _this = {};
++
++    _this.writeByte = function(b) {
++      _bytes.push(b & 0xff);
++    };
++
++    _this.writeShort = function(i) {
++      _this.writeByte(i);
++      _this.writeByte(i >>> 8);
++    };
++
++    _this.writeBytes = function(b, off, len) {
++      off = off || 0;
++      len = len || b.length;
++      for (var i = 0; i < len; i += 1) {
++        _this.writeByte(b[i + off]);
++      }
++    };
++
++    _this.writeString = function(s) {
++      for (var i = 0; i < s.length; i += 1) {
++        _this.writeByte(s.charCodeAt(i) );
++      }
++    };
++
++    _this.toByteArray = function() {
++      return _bytes;
++    };
++
++    _this.toString = function() {
++      var s = '';
++      s += '[';
++      for (var i = 0; i < _bytes.length; i += 1) {
++        if (i > 0) {
++          s += ',';
++        }
++        s += _bytes[i];
++      }
++      s += ']';
++      return s;
++    };
++
++    return _this;
++  };
++
++  //---------------------------------------------------------------------
++  // base64EncodeOutputStream
++  //---------------------------------------------------------------------
++
++  var base64EncodeOutputStream = function() {
++
++    var _buffer = 0;
++    var _buflen = 0;
++    var _length = 0;
++    var _base64 = '';
++
++    var _this = {};
++
++    var writeEncoded = function(b) {
++      _base64 += String.fromCharCode(encode(b & 0x3f) );
++    };
++
++    var encode = function(n) {
++      if (n < 0) {
++        // error.
++      } else if (n < 26) {
++        return 0x41 + n;
++      } else if (n < 52) {
++        return 0x61 + (n - 26);
++      } else if (n < 62) {
++        return 0x30 + (n - 52);
++      } else if (n == 62) {
++        return 0x2b;
++      } else if (n == 63) {
++        return 0x2f;
++      }
++      throw 'n:' + n;
++    };
++
++    _this.writeByte = function(n) {
++
++      _buffer = (_buffer << 8) | (n & 0xff);
++      _buflen += 8;
++      _length += 1;
++
++      while (_buflen >= 6) {
++        writeEncoded(_buffer >>> (_buflen - 6) );
++        _buflen -= 6;
++      }
++    };
++
++    _this.flush = function() {
++
++      if (_buflen > 0) {
++        writeEncoded(_buffer << (6 - _buflen) );
++        _buffer = 0;
++        _buflen = 0;
++      }
++
++      if (_length % 3 != 0) {
++        // padding
++        var padlen = 3 - _length % 3;
++        for (var i = 0; i < padlen; i += 1) {
++          _base64 += '=';
++        }
++      }
++    };
++
++    _this.toString = function() {
++      return _base64;
++    };
++
++    return _this;
++  };
++
++  //---------------------------------------------------------------------
++  // base64DecodeInputStream
++  //---------------------------------------------------------------------
++
++  var base64DecodeInputStream = function(str) {
++
++    var _str = str;
++    var _pos = 0;
++    var _buffer = 0;
++    var _buflen = 0;
++
++    var _this = {};
++
++    _this.read = function() {
++
++      while (_buflen < 8) {
++
++        if (_pos >= _str.length) {
++          if (_buflen == 0) {
++            return -1;
++          }
++          throw 'unexpected end of file./' + _buflen;
++        }
++
++        var c = _str.charAt(_pos);
++        _pos += 1;
++
++        if (c == '=') {
++          _buflen = 0;
++          return -1;
++        } else if (c.match(/^\s$/) ) {
++          // ignore if whitespace.
++          continue;
++        }
++
++        _buffer = (_buffer << 6) | decode(c.charCodeAt(0) );
++        _buflen += 6;
++      }
++
++      var n = (_buffer >>> (_buflen - 8) ) & 0xff;
++      _buflen -= 8;
++      return n;
++    };
++
++    var decode = function(c) {
++      if (0x41 <= c && c <= 0x5a) {
++        return c - 0x41;
++      } else if (0x61 <= c && c <= 0x7a) {
++        return c - 0x61 + 26;
++      } else if (0x30 <= c && c <= 0x39) {
++        return c - 0x30 + 52;
++      } else if (c == 0x2b) {
++        return 62;
++      } else if (c == 0x2f) {
++        return 63;
++      } else {
++        throw 'c:' + c;
++      }
++    };
++
++    return _this;
++  };
++
++  //---------------------------------------------------------------------
++  // gifImage (B/W)
++  //---------------------------------------------------------------------
++
++  var gifImage = function(width, height) {
++
++    var _width = width;
++    var _height = height;
++    var _data = new Array(width * height);
++
++    var _this = {};
++
++    _this.setPixel = function(x, y, pixel) {
++      _data[y * _width + x] = pixel;
++    };
++
++    _this.write = function(out) {
++
++      //---------------------------------
++      // GIF Signature
++
++      out.writeString('GIF87a');
++
++      //---------------------------------
++      // Screen Descriptor
++
++      out.writeShort(_width);
++      out.writeShort(_height);
++
++      out.writeByte(0x80); // 2bit
++      out.writeByte(0);
++      out.writeByte(0);
++
++      //---------------------------------
++      // Global Color Map
++
++      // black
++      out.writeByte(0x00);
++      out.writeByte(0x00);
++      out.writeByte(0x00);
++
++      // white
++      out.writeByte(0xff);
++      out.writeByte(0xff);
++      out.writeByte(0xff);
++
++      //---------------------------------
++      // Image Descriptor
++
++      out.writeString(',');
++      out.writeShort(0);
++      out.writeShort(0);
++      out.writeShort(_width);
++      out.writeShort(_height);
++      out.writeByte(0);
++
++      //---------------------------------
++      // Local Color Map
++
++      //---------------------------------
++      // Raster Data
++
++      var lzwMinCodeSize = 2;
++      var raster = getLZWRaster(lzwMinCodeSize);
++
++      out.writeByte(lzwMinCodeSize);
++
++      var offset = 0;
++
++      while (raster.length - offset > 255) {
++        out.writeByte(255);
++        out.writeBytes(raster, offset, 255);
++        offset += 255;
++      }
++
++      out.writeByte(raster.length - offset);
++      out.writeBytes(raster, offset, raster.length - offset);
++      out.writeByte(0x00);
++
++      //---------------------------------
++      // GIF Terminator
++      out.writeString(';');
++    };
++
++    var bitOutputStream = function(out) {
++
++      var _out = out;
++      var _bitLength = 0;
++      var _bitBuffer = 0;
++
++      var _this = {};
++
++      _this.write = function(data, length) {
++
++        if ( (data >>> length) != 0) {
++          throw 'length over';
++        }
++
++        while (_bitLength + length >= 8) {
++          _out.writeByte(0xff & ( (data << _bitLength) | _bitBuffer) );
++          length -= (8 - _bitLength);
++          data >>>= (8 - _bitLength);
++          _bitBuffer = 0;
++          _bitLength = 0;
++        }
++
++        _bitBuffer = (data << _bitLength) | _bitBuffer;
++        _bitLength = _bitLength + length;
++      };
++
++      _this.flush = function() {
++        if (_bitLength > 0) {
++          _out.writeByte(_bitBuffer);
++        }
++      };
++
++      return _this;
++    };
++
++    var getLZWRaster = function(lzwMinCodeSize) {
++
++      var clearCode = 1 << lzwMinCodeSize;
++      var endCode = (1 << lzwMinCodeSize) + 1;
++      var bitLength = lzwMinCodeSize + 1;
++
++      // Setup LZWTable
++      var table = lzwTable();
++
++      for (var i = 0; i < clearCode; i += 1) {
++        table.add(String.fromCharCode(i) );
++      }
++      table.add(String.fromCharCode(clearCode) );
++      table.add(String.fromCharCode(endCode) );
++
++      var byteOut = byteArrayOutputStream();
++      var bitOut = bitOutputStream(byteOut);
++
++      // clear code
++      bitOut.write(clearCode, bitLength);
++
++      var dataIndex = 0;
++
++      var s = String.fromCharCode(_data[dataIndex]);
++      dataIndex += 1;
++
++      while (dataIndex < _data.length) {
++
++        var c = String.fromCharCode(_data[dataIndex]);
++        dataIndex += 1;
++
++        if (table.contains(s + c) ) {
++
++          s = s + c;
++
++        } else {
++
++          bitOut.write(table.indexOf(s), bitLength);
++
++          if (table.size() < 0xfff) {
++
++            if (table.size() == (1 << bitLength) ) {
++              bitLength += 1;
++            }
++
++            table.add(s + c);
++          }
++
++          s = c;
++        }
++      }
++
++      bitOut.write(table.indexOf(s), bitLength);
++
++      // end code
++      bitOut.write(endCode, bitLength);
++
++      bitOut.flush();
++
++      return byteOut.toByteArray();
++    };
++
++    var lzwTable = function() {
++
++      var _map = {};
++      var _size = 0;
++
++      var _this = {};
++
++      _this.add = function(key) {
++        if (_this.contains(key) ) {
++          throw 'dup key:' + key;
++        }
++        _map[key] = _size;
++        _size += 1;
++      };
++
++      _this.size = function() {
++        return _size;
++      };
++
++      _this.indexOf = function(key) {
++        return _map[key];
++      };
++
++      _this.contains = function(key) {
++        return typeof _map[key] != 'undefined';
++      };
++
++      return _this;
++    };
++
++    return _this;
++  };
++
++  var createDataURL = function(width, height, getPixel) {
++    var gif = gifImage(width, height);
++    for (var y = 0; y < height; y += 1) {
++      for (var x = 0; x < width; x += 1) {
++        gif.setPixel(x, y, getPixel(x, y) );
++      }
++    }
++
++    var b = byteArrayOutputStream();
++    gif.write(b);
++
++    var base64 = base64EncodeOutputStream();
++    var bytes = b.toByteArray();
++    for (var i = 0; i < bytes.length; i += 1) {
++      base64.writeByte(bytes[i]);
++    }
++    base64.flush();
++
++    return 'data:image/gif;base64,' + base64;
++  };
++
++  //---------------------------------------------------------------------
++  // returns qrcode function.
++
++  return qrcode;
++}();
++
++// multibyte support
++!function() {
++
++  qrcode.stringToBytesFuncs['UTF-8'] = function(s) {
++    // http://stackoverflow.com/questions/18729405/how-to-convert-utf8-string-to-byte-array
++    function toUTF8Array(str) {
++      var utf8 = [];
++      for (var i=0; i < str.length; i++) {
++        var charcode = str.charCodeAt(i);
++        if (charcode < 0x80) utf8.push(charcode);
++        else if (charcode < 0x800) {
++          utf8.push(0xc0 | (charcode >> 6),
++              0x80 | (charcode & 0x3f));
++        }
++        else if (charcode < 0xd800 || charcode >= 0xe000) {
++          utf8.push(0xe0 | (charcode >> 12),
++              0x80 | ((charcode>>6) & 0x3f),
++              0x80 | (charcode & 0x3f));
++        }
++        // surrogate pair
++        else {
++          i++;
++          // UTF-16 encodes 0x10000-0x10FFFF by
++          // subtracting 0x10000 and splitting the
++          // 20 bits of 0x0-0xFFFFF into two halves
++          charcode = 0x10000 + (((charcode & 0x3ff)<<10)
++            | (str.charCodeAt(i) & 0x3ff));
++          utf8.push(0xf0 | (charcode >>18),
++              0x80 | ((charcode>>12) & 0x3f),
++              0x80 | ((charcode>>6) & 0x3f),
++              0x80 | (charcode & 0x3f));
++        }
++      }
++      return utf8;
++    }
++    return toUTF8Array(s);
++  };
++
++}();
++
++// ClassMap Notes: an ES module export in place of the original UMD wrapper
++export default qrcode;
+diff --git a/packages/frontend/core/src/components/classmap/share-dialog.tsx b/packages/frontend/core/src/components/classmap/share-dialog.tsx
+new file mode 100644
+index 0000000..f6aa32f
+--- /dev/null
++++ b/packages/frontend/core/src/components/classmap/share-dialog.tsx
+@@ -0,0 +1,718 @@
++// ClassMap Notes: Send or receive. Moves a page or a whole notebook to another device or person
++// with a 6-letter code (or QR code), the same way ClassMap's seating charts and Pixel do.
++//  • the button at the top of a page opens it (ClassMapSendButton)
++//  • a receive link (classmap.dev/notes/#receive=CODE) opens it ready to receive
++// Locked on this device before it leaves; ClassMap's server only passes it along and keeps nothing.
++import { Button, IconButton, Modal, notify } from '@affine/component';
++import { SendIcon } from '@blocksuite/icons/rc';
++import { useLiveData, useService } from '@toeverything/infra';
++import { useCallback, useEffect, useRef, useState } from 'react';
++
++import { classmapLanguage } from '../../modules/cloud/local-only';
++import { WorkbenchService } from '../../modules/workbench';
++import { WorkspaceService } from '../../modules/workspace';
++import {
++  addReceived,
++  buildPayload,
++  isNotesPayload,
++  MAX_BYTES,
++  type NotesPayload,
++} from './notes-share';
++import qrcode from './qrcode-generator';
++import {
++  cleanCode,
++  CODE_LEN,
++  formatCode,
++  receiveLink,
++  type SendSession,
++  startReceiving,
++  startSending,
++  wrongAppMessage,
++} from './transfer';
++
++const ES = classmapLanguage() === 'es';
++const pagesWord = (n: number) =>
++  ES ? `${n} página${n === 1 ? '' : 's'}` : `${n} page${n === 1 ? '' : 's'}`;
++const t = ES
++  ? {
++      button: 'Enviar o recibir',
++      title: 'Enviar o recibir notas',
++      intro:
++        'Pasa notas a otro dispositivo o a otra persona. Sin archivos ni cuentas: solo hace falta tener ClassMap Notes abierto en los dos.',
++      sendPage: 'Enviar esta página',
++      sendPageSub: (title: string) => `«${title}»`,
++      sendAll: 'Enviar todo el cuaderno',
++      sendAllSub: (name: string) => `Todas las páginas de «${name}»`,
++      receive: 'Recibir',
++      receiveSub: 'con un código del otro dispositivo',
++      lockNote:
++        'Se cifra en este dispositivo antes de salir y solo el otro dispositivo puede abrirlo. El servidor de ClassMap solo lo pasa y no guarda nada.',
++      preparing: 'Preparando…',
++      gettingCode: 'Obteniendo un código…',
++      onOther:
++        'En el otro dispositivo, abre ClassMap Notes, elige Enviar o recibir → Recibir y escribe:',
++      scan: 'O escanea el código QR con su cámara.',
++      copy: 'Copiar enlace',
++      copied: 'Enlace copiado. Solo funciona mientras esta ventana siga abierta.',
++      timer: (m: number, s: string) =>
++        `El código funciona durante ${m}:${s}. Mantén esta ventana abierta.`,
++      sending: (what: string) => `Enviando ${what}`,
++      connected: (name: string) => `${name} se conectó.`,
++      check: 'Comprueba que las dos pantallas muestran las mismas palabras:',
++      send: 'Enviar',
++      cancel: 'Cancelar',
++      close: 'Cerrar',
++      again: 'Intentar de nuevo',
++      progress: (p: number) => `Enviando… ${p}%`,
++      sent: '✓ Enviado. Ya está en el otro dispositivo.',
++      done: 'Listo',
++      left: 'El otro dispositivo se fue. Esperando a que alguien use el código de nuevo…',
++      declined: 'Decidieron no recibirlo.',
++      gone: 'El otro dispositivo se desconectó antes de poder enviarlo.',
++      tooBig: (mb: number) =>
++        `Esto ocupa ${mb} MB, demasiado para enviarlo así. Usa Ajustes → Almacenamiento → Guardar copia de todo y pasa el archivo.`,
++      empty: 'No hay páginas que enviar.',
++      typeCode: 'Escribe el código que aparece en el otro dispositivo.',
++      connect: 'Conectar',
++      codeLen: `Los códigos tienen ${CODE_LEN} letras y números.`,
++      connecting: 'Conectando…',
++      connectedTo: (name: string) => `Conectado con ${name}.`,
++      waiting: 'Esperando a que pulsen Enviar…',
++      receiving: (p: number) => `Recibiendo… ${p}%`,
++      addTitle: '¿Añadir lo que se envió?',
++      from: (name: string) => `De ${name}`,
++      addBody: (n: number, what: string) =>
++        `Se añadirán ${pagesWord(n)} a este cuaderno${what ? ` (${what})` : ''}. No se borra nada.`,
++      add: 'Añadir',
++      added: (n: number) => `${pagesWord(n)} añadida${n === 1 ? '' : 's'}.`,
++      notNotes: 'Eso no es algo que ClassMap Notes pueda abrir.',
++      failed: 'Algo salió mal. Inténtalo de nuevo.',
++      codeLabel: 'Código del otro dispositivo',
++    }
++  : {
++      button: 'Send or receive',
++      title: 'Send or receive notes',
++      intro:
++        'Move notes to another device or another person. No files and no accounts: both just need ClassMap Notes open.',
++      sendPage: 'Send this page',
++      sendPageSub: (title: string) => `“${title}”`,
++      sendAll: 'Send the whole notebook',
++      sendAllSub: (name: string) => `Every page in “${name}”`,
++      receive: 'Receive',
++      receiveSub: 'with a code from the other device',
++      lockNote:
++        "Locked on this device before it leaves, and only the other device can unlock it. ClassMap's server just passes it along and keeps nothing.",
++      preparing: 'Getting it ready…',
++      gettingCode: 'Getting a code…',
++      onOther:
++        'On the other device, open ClassMap Notes, choose Send or receive → Receive and type:',
++      scan: 'Or scan the QR code with its camera.',
++      copy: 'Copy link',
++      copied: 'Link copied. It only works while this window stays open.',
++      timer: (m: number, s: string) =>
++        `The code works for ${m}:${s}. Keep this window open.`,
++      sending: (what: string) => `Sending ${what}`,
++      connected: (name: string) => `${name} connected.`,
++      check: 'Check that both screens show the same words:',
++      send: 'Send',
++      cancel: 'Cancel',
++      close: 'Close',
++      again: 'Try again',
++      progress: (p: number) => `Sending… ${p}%`,
++      sent: "✓ Sent. It's on the other device now.",
++      done: 'Done',
++      left: 'The other device left. Waiting for someone to use the code again…',
++      declined: 'They chose not to receive it.',
++      gone: 'The other device disconnected before it could be sent.',
++      tooBig: (mb: number) =>
++        `This is ${mb} MB, too big to send this way. Use Settings → Storage → Back up everything and move the file instead.`,
++      empty: 'There are no pages to send.',
++      typeCode: 'Type the code shown on the other device.',
++      connect: 'Connect',
++      codeLen: `Codes have ${CODE_LEN} letters and numbers.`,
++      connecting: 'Connecting…',
++      connectedTo: (name: string) => `Connected to ${name}.`,
++      waiting: 'Waiting for them to tap Send…',
++      receiving: (p: number) => `Receiving… ${p}%`,
++      addTitle: 'Add what was sent?',
++      from: (name: string) => `From ${name}`,
++      addBody: (n: number, what: string) =>
++        `${pagesWord(n)} will be added to this notebook${what ? ` (${what})` : ''}. Nothing is deleted.`,
++      add: 'Add',
++      added: (n: number) => `${pagesWord(n)} added.`,
++      notNotes: "That wasn't something ClassMap Notes can open.",
++      failed: 'Something went wrong. Please try again.',
++      codeLabel: 'Code from the other device',
++    };
++
++// ── Opening the dialog from anywhere (the page button, a receive link) ──
++type OpenRequest = { pageId?: string; receive?: string };
++const OPEN_EVENT = 'cm-notes-share';
++export function openClassMapShare(req: OpenRequest = {}) {
++  window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: req }));
++}
++// "…/notes/#receive=CODE": the app's start-up moves the code to sessionStorage (the address
++// changes as the notebook opens), and a link opened while Notes is open arrives as a hash change.
++const PENDING = 'cm-notes-receive';
++export function rememberReceiveLink() {
++  const m = /^#receive=([A-Za-z0-9-]+)/.exec(location.hash || '');
++  if (!m) return;
++  try {
++    sessionStorage.setItem(PENDING, m[1]);
++  } catch {
++    /* blocked: the link just opens Notes */
++  }
++  history.replaceState(null, '', location.pathname + location.search);
++}
++
++const box: React.CSSProperties = {
++  display: 'flex',
++  flexDirection: 'column',
++  gap: 12,
++  fontSize: 14,
++  lineHeight: 1.5,
++};
++const choice: React.CSSProperties = {
++  display: 'flex',
++  flexDirection: 'column',
++  alignItems: 'flex-start',
++  gap: 2,
++  textAlign: 'left',
++  padding: '12px 14px',
++  borderRadius: 12,
++  border: '2px solid var(--affine-border-color)',
++  background: 'var(--affine-background-primary-color)',
++  color: 'var(--affine-text-primary-color)',
++  cursor: 'pointer',
++  font: 'inherit',
++  width: '100%',
++};
++const hint: React.CSSProperties = {
++  fontSize: 12,
++  color: 'var(--affine-text-secondary-color)',
++  margin: 0,
++};
++const err: React.CSSProperties = {
++  color: 'var(--affine-error-color, #F25F6B)',
++  fontWeight: 700,
++  margin: 0,
++};
++const words: React.CSSProperties = {
++  alignSelf: 'center',
++  fontFamily: "'Caveat', cursive",
++  fontWeight: 700,
++  fontSize: 30,
++  padding: '4px 18px',
++  borderRadius: 12,
++  border: '2px solid #2B1D1A',
++  background: '#FDE68A',
++  color: '#2B1D1A',
++};
++const codeStyle: React.CSSProperties = {
++  fontFamily: 'ui-monospace, Menlo, Consolas, monospace',
++  fontWeight: 900,
++  fontSize: 32,
++  letterSpacing: '0.08em',
++  margin: '4px 0',
++};
++const bar = (f: number) => (
++  <div
++    style={{
++      height: 10,
++      borderRadius: 999,
++      border: '2px solid var(--affine-border-color)',
++      overflow: 'hidden',
++    }}
++  >
++    <div
++      style={{
++        width: `${Math.round(f * 100)}%`,
++        height: '100%',
++        background: '#F25F6B',
++        transition: 'width .2s',
++      }}
++    />
++  </div>
++);
++const actions = (...children: React.ReactNode[]) => (
++  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
++    {children}
++  </div>
++);
++
++type Step =
++  | { s: 'home' }
++  | { s: 'preparing' }
++  | { s: 'code'; code: string; note?: string }
++  | { s: 'peer'; name: string; words: string }
++  | { s: 'sending'; f: number }
++  | { s: 'sent' }
++  | { s: 'error'; msg: string; retry?: boolean }
++  | { s: 'recv'; status: React.ReactNode }
++  | { s: 'confirm'; p: NotesPayload };
++
++export const ClassMapShareHost = () => {
++  const workspace = useService(WorkspaceService).workspace;
++  const workbench = useService(WorkbenchService).workbench;
++  const notebook = useLiveData(workspace.name$) ?? 'notebook';
++  const [open, setOpen] = useState(false);
++  const [pageId, setPageId] = useState<string | undefined>();
++  const [step, setStep] = useState<Step>({ s: 'home' });
++  const [what, setWhat] = useState('');
++  const [codeIn, setCodeIn] = useState('');
++  const [expires, setExpires] = useState(0);
++  const [now, setNow] = useState(Date.now());
++  const send = useRef<SendSession | null>(null);
++  const recv = useRef<{ cancel(): void } | null>(null);
++  const lastPayload = useRef<{ pageId?: string } | null>(null);
++
++  const stopAll = useCallback(() => {
++    send.current?.cancel();
++    send.current = null;
++    recv.current?.cancel();
++    recv.current = null;
++  }, []);
++  const close = useCallback(() => {
++    stopAll();
++    setOpen(false);
++  }, [stopAll]);
++  useEffect(() => stopAll, [stopAll]);
++
++  // ── receiving ──
++  const startRecv = useCallback(
++    (raw: string) => {
++      const code = cleanCode(raw);
++      if (code.length !== CODE_LEN) {
++        setStep({ s: 'recv', status: <p style={err}>{t.codeLen}</p> });
++        return;
++      }
++      stopAll();
++      setStep({ s: 'recv', status: <p>{t.connecting}</p> });
++      recv.current = startReceiving(code, {
++        connected: (name, w) =>
++          setStep({
++            s: 'recv',
++            status: (
++              <>
++                <p style={{ margin: 0 }}>
++                  <b>{t.connectedTo(name)}</b>
++                </p>
++                <p style={{ margin: 0 }}>{t.check}</p>
++                <div style={words} data-testid="cm-share-words">
++                  {w}
++                </div>
++                <p style={hint}>{t.waiting}</p>
++              </>
++            ),
++          }),
++        progress: f =>
++          setStep({
++            s: 'recv',
++            status: (
++              <>
++                <p style={{ margin: 0 }}>{t.receiving(Math.round(f * 100))}</p>
++                {bar(f)}
++              </>
++            ),
++          }),
++        data: p => {
++          recv.current = null;
++          if (!isNotesPayload(p)) {
++            setStep({ s: 'recv', status: <p style={err}>{t.notNotes}</p> });
++            return;
++          }
++          setStep({ s: 'confirm', p });
++        },
++        wrongApp: theirs => {
++          recv.current = null;
++          setStep({
++            s: 'recv',
++            status: (
++              <p style={err} data-testid="cm-share-error">
++                {wrongAppMessage(theirs, false)}
++              </p>
++            ),
++          });
++        },
++        error: msg => {
++          recv.current = null;
++          setStep({
++            s: 'recv',
++            status: (
++              <p style={err} data-testid="cm-share-error">
++                {msg}
++              </p>
++            ),
++          });
++        },
++      });
++    },
++    [stopAll]
++  );
++
++  // ── sending ──
++  const startSend = useCallback(
++    async (id?: string) => {
++      stopAll();
++      lastPayload.current = { pageId: id };
++      setStep({ s: 'preparing' });
++      let built;
++      try {
++        built = await buildPayload(workspace, notebook, id);
++      } catch {
++        setStep({ s: 'error', msg: t.empty });
++        return;
++      }
++      if (built.bytes > MAX_BYTES) {
++        setStep({ s: 'error', msg: t.tooBig(Math.round(built.bytes / 1048576)) });
++        return;
++      }
++      const p = built.payload;
++      setWhat(
++        p.scope === 'page'
++          ? t.sendPageSub(p.title || '')
++          : `${t.sendAllSub(notebook)} · ${pagesWord(p.pages)}`
++      );
++      setStep({ s: 'code', code: '' });
++      send.current = startSending(p, {
++        code: (code, at) => {
++          setExpires(at);
++          setStep({ s: 'code', code });
++        },
++        peer: (name, w) => setStep({ s: 'peer', name, words: w }),
++        left: () =>
++          setStep({ s: 'code', code: send.current?.code ?? '', note: t.left }),
++        progress: f => setStep({ s: 'sending', f }),
++        sent: () => {
++          send.current = null;
++          setStep({ s: 'sent' });
++        },
++        declined: theirs => {
++          setStep({
++            s: 'error',
++            msg: theirs ? wrongAppMessage(theirs, true) : t.declined,
++          });
++        },
++        error: msg => {
++          send.current = null;
++          setStep({ s: 'error', msg, retry: true });
++        },
++      });
++    },
++    [notebook, stopAll, workspace]
++  );
++
++  const approve = useCallback(async () => {
++    setStep({ s: 'sending', f: 0 });
++    if (!(await send.current?.approve())) setStep({ s: 'error', msg: t.gone });
++  }, []);
++
++  const add = useCallback(
++    async (p: NotesPayload) => {
++      try {
++        const ids = await addReceived(workspace, p);
++        close();
++        notify.success({ title: t.added(ids.length) });
++        if (ids.length) workbench.openDoc(ids[0]);
++      } catch {
++        notify.error({ title: t.failed });
++      }
++    },
++    [close, workbench, workspace]
++  );
++
++  // open requests (page button, receive links)
++  useEffect(() => {
++    const onOpen = (e: Event) => {
++      const req = (e as CustomEvent<OpenRequest>).detail || {};
++      stopAll();
++      setPageId(req.pageId);
++      setOpen(true);
++      if (req.receive) {
++        setCodeIn(formatCode(cleanCode(req.receive)));
++        startRecv(req.receive);
++      } else setStep({ s: 'home' });
++    };
++    const fromLink = () => {
++      rememberReceiveLink();
++      let code: string | null = null;
++      try {
++        code = sessionStorage.getItem(PENDING);
++        sessionStorage.removeItem(PENDING);
++      } catch {
++        /* blocked */
++      }
++      if (code) openClassMapShare({ receive: code });
++    };
++    window.addEventListener(OPEN_EVENT, onOpen);
++    window.addEventListener('hashchange', fromLink);
++    fromLink();
++    return () => {
++      window.removeEventListener(OPEN_EVENT, onOpen);
++      window.removeEventListener('hashchange', fromLink);
++    };
++  }, [startRecv, stopAll]);
++
++  // the code's countdown
++  useEffect(() => {
++    if (step.s !== 'code' || !expires) return;
++    const id = setInterval(() => setNow(Date.now()), 1000);
++    return () => clearInterval(id);
++  }, [step.s, expires]);
++
++  const pageTitle =
++    (pageId && workspace.docCollection.meta.docMetas.find(m => m.id === pageId)?.title) || (ES ? 'Sin título' : 'Untitled');
++
++  let body: React.ReactNode = null;
++  switch (step.s) {
++    case 'home':
++      body = (
++        <>
++          <p style={{ margin: 0 }}>{t.intro}</p>
++          {pageId ? (
++            <button
++              type="button"
++              style={choice}
++              onClick={() => startSend(pageId)}
++              data-testid="cm-share-send-page"
++            >
++              <b>{t.sendPage}</b>
++              <span style={hint}>{t.sendPageSub(pageTitle)}</span>
++            </button>
++          ) : null}
++          <button
++            type="button"
++            style={choice}
++            onClick={() => startSend()}
++            data-testid="cm-share-send-all"
++          >
++            <b>{t.sendAll}</b>
++            <span style={hint}>{t.sendAllSub(notebook)}</span>
++          </button>
++          <button
++            type="button"
++            style={choice}
++            onClick={() => setStep({ s: 'recv', status: null })}
++            data-testid="cm-share-receive"
++          >
++            <b>{t.receive}</b>
++            <span style={hint}>{t.receiveSub}</span>
++          </button>
++          <p style={hint}>{t.lockNote}</p>
++        </>
++      );
++      break;
++    case 'preparing':
++      body = <p>{t.preparing}</p>;
++      break;
++    case 'code': {
++      if (!step.code) {
++        body = <p>{t.gettingCode}</p>;
++        break;
++      }
++      const link = receiveLink(step.code);
++      const qr = qrcode(0, 'M');
++      qr.addData(link);
++      qr.make();
++      const left = Math.max(0, Math.round((expires - now) / 1000));
++      body = (
++        <>
++          {step.note ? <p style={err}>{step.note}</p> : null}
++          <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
++            <div
++              aria-hidden="true"
++              style={{ width: 132, background: '#fff', borderRadius: 10, padding: 4, border: '2px solid #2B1D1A' }}
++              // the QR library makes a plain <svg>; nothing from outside goes into it
++              dangerouslySetInnerHTML={{
++                __html: qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }),
++              }}
++            />
++            <div style={{ flex: '1 1 220px' }}>
++              <p style={{ margin: 0 }}>{t.onOther}</p>
++              <div style={codeStyle} data-testid="cm-share-code">
++                {formatCode(step.code)}
++              </div>
++              <p style={hint}>
++                {t.scan}{' '}
++                <a
++                  href={link}
++                  onClick={e => {
++                    e.preventDefault();
++                    navigator.clipboard
++                      ?.writeText(link)
++                      .then(() => notify.success({ title: t.copied }))
++                      .catch(() => notify.success({ title: link }));
++                  }}
++                >
++                  {t.copy}
++                </a>
++              </p>
++              <p style={hint}>{t.timer(Math.floor(left / 60), String(left % 60).padStart(2, '0'))}</p>
++            </div>
++          </div>
++          <p style={hint}>{t.sending(what)}</p>
++        </>
++      );
++      break;
++    }
++    case 'peer':
++      body = (
++        <>
++          <p style={{ margin: 0 }}>
++            <b>{t.connected(step.name)}</b>
++          </p>
++          <p style={{ margin: 0 }}>{t.check}</p>
++          <div style={words} data-testid="cm-share-words">
++            {step.words}
++          </div>
++          <p style={hint}>{t.sending(what)}</p>
++          {actions(
++            <Button key="c" onClick={close}>
++              {t.cancel}
++            </Button>,
++            <Button key="s" variant="primary" onClick={approve} data-testid="cm-share-approve">
++              {t.send}
++            </Button>
++          )}
++        </>
++      );
++      break;
++    case 'sending':
++      body = (
++        <>
++          <p style={{ margin: 0 }}>{t.progress(Math.round(step.f * 100))}</p>
++          {bar(step.f)}
++        </>
++      );
++      break;
++    case 'sent':
++      body = (
++        <>
++          <p style={{ margin: 0, fontWeight: 800, color: '#0E8A9E' }} data-testid="cm-share-sent">
++            {t.sent}
++          </p>
++          {actions(
++            <Button key="d" variant="primary" onClick={close}>
++              {t.done}
++            </Button>
++          )}
++        </>
++      );
++      break;
++    case 'error':
++      body = (
++        <>
++          <p style={err} data-testid="cm-share-error">
++            {step.msg}
++          </p>
++          {actions(
++            <Button key="c" onClick={close}>
++              {t.close}
++            </Button>,
++            step.retry ? (
++              <Button key="a" variant="primary" onClick={() => startSend(lastPayload.current?.pageId)}>
++                {t.again}
++              </Button>
++            ) : null
++          )}
++        </>
++      );
++      break;
++    case 'recv':
++      body = (
++        <>
++          <p style={{ margin: 0 }}>{t.typeCode}</p>
++          <form
++            style={{ display: 'flex', gap: 8 }}
++            autoComplete="off"
++            onSubmit={e => {
++              e.preventDefault();
++              startRecv(codeIn);
++            }}
++          >
++            <input
++              aria-label={t.codeLabel}
++              data-testid="cm-share-code-input"
++              value={codeIn}
++              autoFocus
++              inputMode="text"
++              autoCapitalize="characters"
++              spellCheck={false}
++              maxLength={7}
++              placeholder="ABC-123"
++              onChange={e => {
++                const c = cleanCode(e.target.value);
++                setCodeIn(c.length > 3 ? formatCode(c) : c);
++              }}
++              style={{
++                flex: 1,
++                minWidth: 0,
++                fontFamily: 'ui-monospace, Menlo, Consolas, monospace',
++                fontWeight: 900,
++                fontSize: 22,
++                letterSpacing: '0.1em',
++                padding: '6px 10px',
++                borderRadius: 10,
++                border: '2px solid var(--affine-border-color)',
++                background: 'var(--affine-background-primary-color)',
++                color: 'var(--affine-text-primary-color)',
++              }}
++            />
++            <Button type="submit" variant="primary" data-testid="cm-share-connect">
++              {t.connect}
++            </Button>
++          </form>
++          <div aria-live="polite" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
++            {step.status}
++          </div>
++        </>
++      );
++      break;
++    case 'confirm':
++      body = (
++        <>
++          <p style={{ margin: 0 }}>
++            <b>{t.from(step.p.from || '')}</b>
++          </p>
++          <p style={{ margin: 0 }}>
++            {t.addBody(step.p.pages, step.p.title || '')}
++          </p>
++          {actions(
++            <Button key="c" onClick={close}>
++              {t.cancel}
++            </Button>,
++            <Button key="a" variant="primary" onClick={() => add(step.p)} data-testid="cm-share-add">
++              {t.add}
++            </Button>
++          )}
++        </>
++      );
++      break;
++  }
++
++  return (
++    <Modal
++      open={open}
++      onOpenChange={o => (o ? setOpen(true) : close())}
++      title={step.s === 'confirm' ? t.addTitle : t.title}
++      width={480}
++    >
++      <div style={box} data-testid="cm-share-dialog">
++        {body}
++      </div>
++    </Modal>
++  );
++};
++
++/** The button at the top of a page. */
++export const ClassMapSendButton = ({ pageId }: { pageId?: string }) => (
++  <IconButton
++    size="20"
++    tooltip={t.button}
++    aria-label={t.button}
++    data-testid="cm-share-button"
++    onClick={() => openClassMapShare({ pageId })}
++  >
++    <SendIcon />
++  </IconButton>
++);
+diff --git a/packages/frontend/core/src/components/classmap/slides-button.tsx b/packages/frontend/core/src/components/classmap/slides-button.tsx
+new file mode 100644
+index 0000000..6a6921d
+--- /dev/null
++++ b/packages/frontend/core/src/components/classmap/slides-button.tsx
+@@ -0,0 +1,65 @@
++// ClassMap Notes: Make slides from this page. The page goes to ClassMap Slides on this same
++// device: it's left in the browser's own storage for classmap.dev/slides, which opens in a new
++// tab and turns each heading into a slide. Nothing is sent anywhere.
++import { IconButton, notify } from '@affine/component';
++import { PresentationIcon } from '@blocksuite/icons/rc';
++import { useService } from '@toeverything/infra';
++import { useCallback, useRef } from 'react';
++
++import { classmapLanguage } from '../../modules/cloud/local-only';
++import { WorkspaceService } from '../../modules/workspace';
++import { pageZipBlob } from './notes-share';
++
++const ES = classmapLanguage() === 'es';
++const LABEL = ES ? 'Crear diapositivas con esta página' : 'Make slides from this page';
++const FAILED = ES
++  ? 'No se pudieron crear diapositivas con esta página.'
++  : "Couldn't make slides from this page.";
++
++// The same small store ClassMap Slides reads (classmap-handoff → items → notes-page)
++function putHandoff(value: { zip: Blob; title: string; at: number }) {
++  return new Promise<void>((resolve, reject) => {
++    const req = indexedDB.open('classmap-handoff', 1);
++    req.onupgradeneeded = () => req.result.createObjectStore('items');
++    req.onerror = () => reject(req.error);
++    req.onsuccess = () => {
++      const db = req.result;
++      const tx = db.transaction('items', 'readwrite');
++      tx.objectStore('items').put(value, 'notes-page');
++      tx.oncomplete = () => {
++        db.close();
++        resolve();
++      };
++      tx.onerror = () => reject(tx.error);
++    };
++  });
++}
++
++export const ClassMapSlidesButton = ({ pageId }: { pageId?: string }) => {
++  const workspace = useService(WorkspaceService).workspace;
++  const busy = useRef(false);
++  const onClick = useCallback(() => {
++    if (!pageId || busy.current) return;
++    busy.current = true;
++    // the tab opens straight away (browsers only allow that right after a tap);
++    // Slides waits a moment for the page to arrive
++    window.open(new URL('/slides/?from=notes', location.origin).href, '_blank');
++    pageZipBlob(workspace, pageId)
++      .then(({ blob, title }) => putHandoff({ zip: blob, title, at: Date.now() }))
++      .catch(() => notify.error({ title: FAILED }))
++      .finally(() => {
++        busy.current = false;
++      });
++  }, [pageId, workspace]);
++  return (
++    <IconButton
++      size="20"
++      tooltip={LABEL}
++      aria-label={LABEL}
++      data-testid="cm-slides-button"
++      onClick={onClick}
++    >
++      <PresentationIcon />
++    </IconButton>
++  );
 +};
 diff --git a/packages/frontend/core/src/components/classmap/templates.ts b/packages/frontend/core/src/components/classmap/templates.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..662793babb1e024d1ef7c727ce46132ad3a78edd
+index 0000000..662793b
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/templates.ts
 @@ -0,0 +1,451 @@
@@ -987,8 +4252,516 @@ index 0000000000000000000000000000000000000000..662793babb1e024d1ef7c727ce46132a
 +    installing.delete(id);
 +  }
 +}
+diff --git a/packages/frontend/core/src/components/classmap/transfer.ts b/packages/frontend/core/src/components/classmap/transfer.ts
+new file mode 100644
+index 0000000..a725541
+--- /dev/null
++++ b/packages/frontend/core/src/components/classmap/transfer.ts
+@@ -0,0 +1,502 @@
++// ClassMap Notes: SEND TO ANOTHER DEVICE, the transfer itself.
++// The same protocol as ClassMap's seating charts and Pixel (classmap.dev src/share/transfer.js):
++// both browsers meet in a short-lived room on ClassMap's Worker (/api/share/CODE) and agree on a
++// secret key between themselves (ECDH). The Worker passes the handshake along but never learns
++// the key. Notes are compressed, locked (AES-GCM) and sent in pieces; the Worker only ever handles
++// locked bytes and keeps nothing. Both screens show the same two check words. Each side says which
++// app it has open, so a notebook can't land in Pixel or the seating charts by mistake.
++import { classmapLanguage } from '../../modules/cloud/local-only';
++
++const ES = classmapLanguage() === 'es';
++const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // no 0/O, 1/I/L
++export const CODE_LEN = 6;
++export const CODE_MINUTES = 10;
++const CHUNK = 192 * 1024; // characters per message
++
++export type AppId = 'seating' | 'pixel' | 'notes' | 'slides';
++const MY_APP: AppId = 'notes';
++
++export function newCode() {
++  const out: string[] = [];
++  while (out.length < CODE_LEN) {
++    const b = crypto.getRandomValues(new Uint8Array(1))[0];
++    if (b < 248) out.push(ALPHABET[b % 31]); // 248 = 8 × 31: no bias
++  }
++  return out.join('');
++}
++export const formatCode = (c: string) => c.slice(0, 3) + '-' + c.slice(3);
++export const cleanCode = (s: string) =>
++  String(s || '')
++    .toUpperCase()
++    .replace(/[^23456789A-Z]/g, '')
++    .split('')
++    .filter(ch => ALPHABET.includes(ch))
++    .join('')
++    .slice(0, CODE_LEN);
++
++function relayUrl(code: string, role: 'send' | 'recv') {
++  return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/share/${code}?role=${role}`;
++}
++// Always the Notes front door: the other device has its own notebooks and page addresses
++export const receiveLink = (code: string) =>
++  `${location.origin}/notes/#receive=${code}`;
++
++// "iPad · Safari", "Windows PC · Chrome": what the other teacher sees
++export function deviceName() {
++  const ua = navigator.userAgent || '';
++  const touchMac = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
++  const dev =
++    /iPad/.test(ua) || touchMac
++      ? 'iPad'
++      : /iPhone/.test(ua)
++        ? 'iPhone'
++        : /Android/.test(ua)
++          ? 'Android'
++          : /CrOS/.test(ua)
++            ? 'Chromebook'
++            : /Windows/.test(ua)
++              ? 'Windows PC'
++              : /Macintosh/.test(ua)
++                ? 'Mac'
++                : /Linux/.test(ua)
++                  ? 'Linux'
++                  : 'Computer';
++  const br = /Edg\//.test(ua)
++    ? 'Edge'
++    : /Firefox\//.test(ua)
++      ? 'Firefox'
++      : /Chrome\//.test(ua)
++        ? 'Chrome'
++        : /Safari\//.test(ua)
++          ? 'Safari'
++          : '';
++  return br ? `${dev} · ${br}` : dev;
++}
++
++// ── Crypto ──
++export const b64 = (bytes: ArrayBuffer | Uint8Array) => {
++  let s = '';
++  const u = new Uint8Array(bytes);
++  for (let i = 0; i < u.length; i += 0x8000)
++    s += String.fromCharCode(...u.subarray(i, i + 0x8000));
++  return btoa(s);
++};
++export const unb64 = (str: string) => {
++  const s = atob(str);
++  const u = new Uint8Array(s.length);
++  for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
++  return u;
++};
++const enc = new TextEncoder();
++const dec = new TextDecoder();
++
++async function newKeyPair() {
++  const kp = await crypto.subtle.generateKey(
++    { name: 'ECDH', namedCurve: 'P-256' },
++    false,
++    ['deriveBits']
++  );
++  const pub = b64(await crypto.subtle.exportKey('raw', kp.publicKey));
++  return { kp, pub };
++}
++async function sharedKey(kp: CryptoKeyPair, theirPub: string, code: string) {
++  const theirs = await crypto.subtle.importKey(
++    'raw',
++    unb64(theirPub),
++    { name: 'ECDH', namedCurve: 'P-256' },
++    false,
++    []
++  );
++  const bits = await crypto.subtle.deriveBits(
++    { name: 'ECDH', public: theirs },
++    kp.privateKey,
++    256
++  );
++  const hk = await crypto.subtle.importKey('raw', bits, 'HKDF', false, [
++    'deriveKey',
++  ]);
++  return crypto.subtle.deriveKey(
++    {
++      name: 'HKDF',
++      hash: 'SHA-256',
++      salt: enc.encode('classmap-share:' + code),
++      info: enc.encode('v1'),
++    },
++    hk,
++    { name: 'AES-GCM', length: 256 },
++    false,
++    ['encrypt', 'decrypt']
++  );
++}
++// The word lists stay in English on purpose: both screens must show the very same words,
++// whatever language each device uses.
++const ADJ = ['amber', 'brave', 'calm', 'clever', 'cozy', 'crisp', 'daring', 'eager', 'fancy', 'gentle', 'giant', 'golden', 'happy', 'jolly', 'kind', 'lively',
++  'lucky', 'merry', 'mighty', 'misty', 'noble', 'proud', 'quick', 'quiet', 'rapid', 'royal', 'rusty', 'shiny', 'silver', 'sleepy', 'smart', 'snowy',
++  'sunny', 'swift', 'tidy', 'tiny', 'velvet', 'witty', 'zesty', 'bold', 'bright', 'cheery', 'dusty', 'fuzzy', 'grand', 'humble', 'icy', 'jazzy',
++  'keen', 'lazy', 'mellow', 'neat', 'polite', 'rosy', 'sandy', 'silly', 'sparkly', 'spicy', 'stormy', 'sweet', 'teal', 'wise', 'woolly', 'zippy']; // prettier-ignore
++const ANIMAL = ['otter', 'tiger', 'panda', 'koala', 'eagle', 'falcon', 'fox', 'gecko', 'heron', 'jaguar', 'lemur', 'llama', 'moose', 'newt', 'owl', 'parrot',
++  'puffin', 'quail', 'rabbit', 'raven', 'seal', 'sloth', 'swan', 'toucan', 'turtle', 'walrus', 'whale', 'wombat', 'yak', 'zebra', 'badger', 'beaver',
++  'bison', 'camel', 'cheetah', 'crab', 'dolphin', 'donkey', 'duck', 'ferret', 'goat', 'goose', 'hamster', 'hedgehog', 'hippo', 'ibis', 'kitten', 'lion',
++  'lobster', 'magpie', 'meerkat', 'mole', 'octopus', 'ostrich', 'pelican', 'penguin', 'pony', 'robin', 'salmon', 'shark', 'squid', 'stork', 'tapir', 'wolf']; // prettier-ignore
++async function checkWords(code: string, pubA: string, pubB: string) {
++  const [x, y] = [pubA, pubB].sort();
++  const h = new Uint8Array(
++    await crypto.subtle.digest('SHA-256', enc.encode(`${code}|${x}|${y}`))
++  );
++  return `${ADJ[h[0] % 64]} ${ANIMAL[h[1] % 64]}`;
++}
++
++async function gzip(bytes: Uint8Array, how?: 'd') {
++  if (typeof CompressionStream === 'undefined') return { bytes, z: false };
++  const s = new Blob([bytes])
++    .stream()
++    .pipeThrough(
++      how === 'd'
++        ? new DecompressionStream('gzip')
++        : new CompressionStream('gzip')
++    );
++  return { bytes: new Uint8Array(await new Response(s).arrayBuffer()), z: true };
++}
++async function lock(key: CryptoKey, obj: unknown) {
++  const { bytes, z } = await gzip(enc.encode(JSON.stringify(obj)));
++  const iv = crypto.getRandomValues(new Uint8Array(12));
++  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes);
++  return { iv: b64(iv), z, data: b64(ct) };
++}
++async function unlock(
++  key: CryptoKey,
++  { iv, z, data }: { iv: string; z: boolean; data: string }
++) {
++  const plain = new Uint8Array(
++    await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(iv) }, key, unb64(data))
++  );
++  const bytes = z ? (await gzip(plain, 'd')).bytes : plain;
++  return JSON.parse(dec.decode(bytes));
++}
++
++const WHY: Record<number, string> = ES
++  ? {
++      4004: 'Ese código no está activo. Revísalo o pide uno nuevo.',
++      4008: 'Otra persona ya está conectada con este código.',
++      4010: 'Ese código ha caducado. Pide uno nuevo.',
++      4013: 'Es demasiado grande para enviarlo de una vez.',
++    }
++  : {
++      4004: "That code isn't active. Check it, or ask for a new one.",
++      4008: 'Someone else is already connected with this code.',
++      4010: 'That code has expired. Ask for a new one.',
++      4013: 'That is too big to send in one go.',
++    };
++const NET = ES
++  ? 'No se pudo conectar con el servicio para compartir de ClassMap. Revisa la conexión a internet e inténtalo de nuevo.'
++  : "Couldn't reach ClassMap's sharing service. Check the internet connection and try again.";
++const DROPPED = ES
++  ? 'Se cortó la conexión. Inténtalo de nuevo.'
++  : 'The connection dropped. Try again.';
++
++// Which app is on each end. Older copies of the seating app don't say, which counts as seating charts.
++const APPS: Record<AppId, { name: string; where: string }> = ES
++  ? {
++      seating: {
++        name: 'los planos de asientos de ClassMap',
++        where:
++          'abre ClassMap y escribe el código en «Got a code?» debajo de la lista de clases',
++      },
++      pixel: {
++        name: 'ClassMap Pixel',
++        where: 'abre ClassMap Pixel y elige Send or receive → Receive',
++      },
++      notes: {
++        name: 'ClassMap Notes',
++        where:
++          'abre ClassMap Notes y elige Enviar o recibir (arriba en cualquier página) → Recibir',
++      },
++      slides: {
++        name: 'ClassMap Slides',
++        where: 'abre ClassMap Slides y elige Recibir (en Tus presentaciones)',
++      },
++    }
++  : {
++      seating: {
++        name: 'ClassMap seating charts',
++        where:
++          'open ClassMap and type the code in Got a code? under the class list',
++      },
++      pixel: {
++        name: 'ClassMap Pixel',
++        where: 'open ClassMap Pixel and choose Send or receive → Receive',
++      },
++      notes: {
++        name: 'ClassMap Notes',
++        where:
++          'open ClassMap Notes and choose Send or receive (at the top of any page) → Receive',
++      },
++      slides: {
++        name: 'ClassMap Slides',
++        where: 'open ClassMap Slides and choose Receive (under Your decks)',
++      },
++    };
++export const sameApp = (theirs?: string) => (theirs || 'seating') === MY_APP;
++export function wrongAppMessage(theirs: string | undefined, sending: boolean) {
++  const t = APPS[(theirs || 'seating') as AppId] ?? {
++    name: ES ? 'otra aplicación' : 'another app',
++    where: '',
++  };
++  const m = APPS[MY_APP];
++  if (ES)
++    return sending
++      ? `El otro dispositivo está recibiendo en ${t.name}. Pídele que ${m.where}.`
++      : `Esto se envió desde ${t.name}, así que hay que recibirlo allí. En este dispositivo, ${t.where}.`;
++  return sending
++    ? `The other device is receiving in ${t.name}. Ask them to ${m.where}.`
++    : `This was sent from ${t.name}, so it has to be received there. On this device, ${t.where}.`;
++}
++
++type SendEvents = {
++  code?: (code: string, expiresAt: number) => void;
++  peer?: (name: string, words: string) => void;
++  left?: () => void;
++  progress?: (f: number) => void;
++  sent?: () => void;
++  declined?: (theirApp?: string) => void;
++  error?: (msg: string) => void;
++};
++export type SendSession = {
++  approve(): Promise<boolean>;
++  cancel(): void;
++  readonly code: string;
++};
++
++// ── Sender ──
++export function startSending(payload: unknown, on: SendEvents = {}): SendSession {
++  let ws: WebSocket;
++  let key: CryptoKey | null = null;
++  let keys: { kp: CryptoKeyPair; pub: string } | undefined;
++  let code = '';
++  let closed = false;
++  let done = false;
++  let expiry: ReturnType<typeof setTimeout> | undefined;
++  let tries = 0;
++  const emit = <K extends keyof SendEvents>(
++    e: K,
++    ...a: Parameters<NonNullable<SendEvents[K]>>
++  ) => (on[e] as ((...x: unknown[]) => void) | undefined)?.(...a);
++  const stop = () => {
++    closed = true;
++    clearTimeout(expiry);
++    try {
++      ws?.close(1000);
++    } catch {
++      /* closed */
++    }
++  };
++  const open = async () => {
++    keys = keys || (await newKeyPair());
++    code = newCode();
++    ws = new WebSocket(relayUrl(code, 'send'));
++    let opened = false;
++    ws.onopen = () => {
++      opened = true;
++      const at = Date.now() + CODE_MINUTES * 60000;
++      clearTimeout(expiry);
++      expiry = setTimeout(() => {
++        if (!done) {
++          emit('error', WHY[4010]);
++          stop();
++        }
++      }, CODE_MINUTES * 60000);
++      emit('code', code, at);
++    };
++    ws.onmessage = async ev => {
++      if (closed || done || !keys) return;
++      let m: any;
++      try {
++        m = JSON.parse(ev.data);
++      } catch {
++        return;
++      }
++      if (m.t === 'hello' && m.pub) {
++        const theirApp = typeof m.app === 'string' ? m.app : undefined;
++        if (!sameApp(theirApp)) {
++          // say which app this is (so their screen can explain), then end this code: nothing is sent
++          closed = true;
++          clearTimeout(expiry);
++          try {
++            ws.send(JSON.stringify({ t: 'hello', name: deviceName(), pub: keys.pub, app: MY_APP }));
++          } catch {
++            /* closed */
++          }
++          setTimeout(() => {
++            try {
++              ws.close(1000);
++            } catch {
++              /* closed */
++            }
++          }, 300);
++          emit('declined', theirApp || 'seating');
++          return;
++        }
++        key = await sharedKey(keys.kp, m.pub, code);
++        ws.send(JSON.stringify({ t: 'hello', name: deviceName(), pub: keys.pub, app: MY_APP }));
++        emit(
++          'peer',
++          String(m.name || (ES ? 'Otro dispositivo' : 'Another device')).slice(0, 60),
++          await checkWords(code, keys.pub, m.pub)
++        );
++      } else if (m.t === 'left') {
++        key = null;
++        emit('left');
++      } else if (m.t === 'got') {
++        done = true;
++        emit('sent');
++        stop();
++      } else if (m.t === 'decline') {
++        key = null;
++        emit('declined', m.why === 'app' ? m.app || 'seating' : undefined);
++      }
++    };
++    ws.onclose = ev => {
++      if (closed || done) return;
++      if (ev.code === 4009 && tries++ < 3) {
++        open().catch(() => emit('error', NET));
++        return;
++      }
++      emit('error', WHY[ev.code] || (opened ? DROPPED : NET));
++      closed = true;
++    };
++  };
++  open().catch(() => emit('error', NET));
++  return {
++    // send the notes to whoever is connected (after the teacher compared the check words)
++    async approve() {
++      if (!key || !ws || ws.readyState !== 1) return false;
++      const box = await lock(key, payload);
++      const parts = Math.max(1, Math.ceil(box.data.length / CHUNK));
++      ws.send(JSON.stringify({ t: 'begin', iv: box.iv, z: box.z, parts, size: box.data.length }));
++      for (let i = 0; i < parts; i++) {
++        ws.send(JSON.stringify({ t: 'part', i, d: box.data.slice(i * CHUNK, (i + 1) * CHUNK) }));
++        emit('progress', (i + 1) / parts);
++        // let the socket drain so progress is real and memory stays low
++        while (ws.bufferedAmount > 4 * CHUNK)
++          await new Promise(r => setTimeout(r, 20));
++      }
++      return true;
++    },
++    cancel: stop,
++    get code() {
++      return code;
++    },
++  };
++}
++
++type RecvEvents = {
++  connected?: (name: string, words: string) => void;
++  progress?: (f: number) => void;
++  data?: (payload: any) => void;
++  wrongApp?: (theirApp: string) => void;
++  error?: (msg: string) => void;
++};
++
++// ── Receiver ── A sender in a different app is turned away before anything is sent.
++export function startReceiving(codeIn: string, on: RecvEvents = {}) {
++  const code = cleanCode(codeIn);
++  let ws: WebSocket | undefined;
++  let key: CryptoKey | null = null;
++  let closed = false;
++  let done = false;
++  let incoming: { iv: string; z: boolean; parts: number; got: string[] } | null = null;
++  const emit = <K extends keyof RecvEvents>(
++    e: K,
++    ...a: Parameters<NonNullable<RecvEvents[K]>>
++  ) => (on[e] as ((...x: unknown[]) => void) | undefined)?.(...a);
++  (async () => {
++    const keys = await newKeyPair();
++    const sock = new WebSocket(relayUrl(code, 'recv'));
++    ws = sock;
++    let opened = false;
++    sock.onopen = () => {
++      opened = true;
++      sock.send(JSON.stringify({ t: 'hello', name: deviceName(), pub: keys.pub, app: MY_APP }));
++    };
++    sock.onmessage = async ev => {
++      if (closed) return;
++      let m: any;
++      try {
++        m = JSON.parse(ev.data);
++      } catch {
++        return;
++      }
++      if (m.t === 'hello' && m.pub) {
++        const theirApp = typeof m.app === 'string' ? m.app : undefined;
++        if (!sameApp(theirApp)) {
++          closed = true;
++          try {
++            sock.send(JSON.stringify({ t: 'decline', why: 'app', app: MY_APP }));
++            sock.close(1000);
++          } catch {
++            /* closed */
++          }
++          emit('wrongApp', theirApp || 'seating');
++          return;
++        }
++        key = await sharedKey(keys.kp, m.pub, code);
++        emit(
++          'connected',
++          String(m.name || (ES ? 'Otro dispositivo' : 'Another device')).slice(0, 60),
++          await checkWords(code, keys.pub, m.pub)
++        );
++      } else if (m.t === 'begin') {
++        incoming = { iv: m.iv, z: m.z, parts: m.parts, got: [] };
++        emit('progress', 0);
++      } else if (m.t === 'part' && incoming && key) {
++        incoming.got[m.i] = m.d;
++        const n = incoming.got.filter(Boolean).length;
++        emit('progress', n / incoming.parts);
++        if (n === incoming.parts) {
++          try {
++            const payload = await unlock(key, {
++              iv: incoming.iv,
++              z: incoming.z,
++              data: incoming.got.join(''),
++            });
++            done = true;
++            sock.send(JSON.stringify({ t: 'got' }));
++            emit('data', payload);
++            setTimeout(() => {
++              try {
++                sock.close(1000);
++              } catch {
++                /* closed */
++              }
++            }, 300);
++          } catch {
++            emit(
++              'error',
++              ES
++                ? 'No se pudo abrir lo que se envió. Pide que lo envíen de nuevo.'
++                : "Couldn't unlock what was sent. Ask them to send it again."
++            );
++          }
++          incoming = null;
++        }
++      }
++    };
++    sock.onclose = ev => {
++      if (closed || done) return;
++      closed = true;
++      if (ev.code === 1000 && opened)
++        emit('error', ES ? 'Dejaron de compartir.' : 'They stopped sharing.');
++      else emit('error', WHY[ev.code] || (opened ? DROPPED : NET));
++    };
++  })().catch(() => emit('error', NET));
++  return {
++    cancel() {
++      closed = true;
++      try {
++        ws?.close(1000);
++      } catch {
++        /* closed */
++      }
++    },
++  };
++}
 diff --git a/packages/frontend/core/src/components/root-app-sidebar/index.tsx b/packages/frontend/core/src/components/root-app-sidebar/index.tsx
-index 2e0bddddce9f78f19f29db9d35d298b0385c8725..597ed496159184095996f4611303784a06a0f319 100644
+index 2e0bddd..597ed49 100644
 --- a/packages/frontend/core/src/components/root-app-sidebar/index.tsx
 +++ b/packages/frontend/core/src/components/root-app-sidebar/index.tsx
 @@ -21,6 +21,7 @@ import type { Store } from '@blocksuite/affine/store';
@@ -1065,7 +4838,7 @@ index 2e0bddddce9f78f19f29db9d35d298b0385c8725..597ed496159184095996f4611303784a
      </AppSidebar>
    );
 diff --git a/packages/frontend/core/src/components/top-tip.tsx b/packages/frontend/core/src/components/top-tip.tsx
-index 98b1dbec8744fcb5bf8ae37d5e9245ce5fa64d3c..bc049866288743268803af1df007ebce4b640e67 100644
+index 98b1dbe..bc04986 100644
 --- a/packages/frontend/core/src/components/top-tip.tsx
 +++ b/packages/frontend/core/src/components/top-tip.tsx
 @@ -6,6 +6,7 @@ import { useCallback, useState } from 'react';
@@ -1085,7 +4858,7 @@ index 98b1dbec8744fcb5bf8ae37d5e9245ce5fa64d3c..bc049866288743268803af1df007ebce
      workspace.flavour === 'local'
    ) {
 diff --git a/packages/frontend/core/src/components/workspace-selector/user-with-workspace-list/workspace-list/index.tsx b/packages/frontend/core/src/components/workspace-selector/user-with-workspace-list/workspace-list/index.tsx
-index 44f589be54f49c1537dd609dba53bd454ed45802..b2664943142ff41ce399cba39a8297965c65ff31 100644
+index 44f589b..b266494 100644
 --- a/packages/frontend/core/src/components/workspace-selector/user-with-workspace-list/workspace-list/index.tsx
 +++ b/packages/frontend/core/src/components/workspace-selector/user-with-workspace-list/workspace-list/index.tsx
 @@ -34,6 +34,7 @@ import { useCallback, useMemo } from 'react';
@@ -1117,7 +4890,7 @@ index 44f589be54f49c1537dd609dba53bd454ed45802..b2664943142ff41ce399cba39a829796
      <>
        {/* 1. affine-cloud */}
 diff --git a/packages/frontend/core/src/desktop/components/document-title/index.tsx b/packages/frontend/core/src/desktop/components/document-title/index.tsx
-index 7b229862f17d43df242cf7a4321fb92ed6a1601d..9c2fe328ad59493837e88c280ade2b3a24679b8f 100644
+index 7b22986..9c2fe32 100644
 --- a/packages/frontend/core/src/desktop/components/document-title/index.tsx
 +++ b/packages/frontend/core/src/desktop/components/document-title/index.tsx
 @@ -3,6 +3,10 @@ import { WorkbenchService } from '@affine/core/modules/workbench';
@@ -1146,7 +4919,7 @@ index 7b229862f17d43df242cf7a4321fb92ed6a1601d..9c2fe328ad59493837e88c280ade2b3a
    }, [notificationCount, viewTitle]);
  
 diff --git a/packages/frontend/core/src/desktop/dialogs/import/index.tsx b/packages/frontend/core/src/desktop/dialogs/import/index.tsx
-index 3a452c89dd3777a36226676c721a790b9c6ed6b6..914b1bdb46688309ac070ca82fd011e1606a5bb5 100644
+index 3a452c8..914b1bd 100644
 --- a/packages/frontend/core/src/desktop/dialogs/import/index.tsx
 +++ b/packages/frontend/core/src/desktop/dialogs/import/index.tsx
 @@ -61,6 +61,7 @@ import {
@@ -1172,7 +4945,7 @@ index 3a452c89dd3777a36226676c721a790b9c6ed6b6..914b1bdb46688309ac070ca82fd011e1
            className={style.link}
 diff --git a/packages/frontend/core/src/desktop/dialogs/setting/general-setting/about/classmap-about.tsx b/packages/frontend/core/src/desktop/dialogs/setting/general-setting/about/classmap-about.tsx
 new file mode 100644
-index 0000000000000000000000000000000000000000..9f7c1dd432dae3169eb6ceff5aca05ec57bf8f31
+index 0000000..9f7c1dd
 --- /dev/null
 +++ b/packages/frontend/core/src/desktop/dialogs/setting/general-setting/about/classmap-about.tsx
 @@ -0,0 +1,100 @@
@@ -1277,7 +5050,7 @@ index 0000000000000000000000000000000000000000..9f7c1dd432dae3169eb6ceff5aca05ec
 +  );
 +};
 diff --git a/packages/frontend/core/src/desktop/dialogs/setting/general-setting/appearance/index.tsx b/packages/frontend/core/src/desktop/dialogs/setting/general-setting/appearance/index.tsx
-index bdb1ff27a5c2746009518dfcce44648099c50eda..5df7b74ef9a0cce8d2b6e511f1c982436d8503d9 100644
+index bdb1ff2..5df7b74 100644
 --- a/packages/frontend/core/src/desktop/dialogs/setting/general-setting/appearance/index.tsx
 +++ b/packages/frontend/core/src/desktop/dialogs/setting/general-setting/appearance/index.tsx
 @@ -17,6 +17,7 @@ import { useAppSettingHelper } from '../../../../../components/hooks/affine/use-
@@ -1299,7 +5072,7 @@ index bdb1ff27a5c2746009518dfcce44648099c50eda..5df7b74ef9a0cce8d2b6e511f1c98243
            <SettingRow
              name={t['com.affine.setting.appearance.open-in-app']()}
 diff --git a/packages/frontend/core/src/desktop/dialogs/setting/general-setting/index.tsx b/packages/frontend/core/src/desktop/dialogs/setting/general-setting/index.tsx
-index 33436fa49f757d0b3779dfc90350274548466b69..fd686f911b768892118a097f9ad8748e66353ccc 100644
+index 33436fa..fd686f9 100644
 --- a/packages/frontend/core/src/desktop/dialogs/setting/general-setting/index.tsx
 +++ b/packages/frontend/core/src/desktop/dialogs/setting/general-setting/index.tsx
 @@ -29,6 +29,8 @@ import { MeetingsSettings } from './meetings';
@@ -1321,7 +5094,7 @@ index 33436fa49f757d0b3779dfc90350274548466b69..fd686f911b768892118a097f9ad8748e
        return <AFFiNEPricingPlans />;
      case 'billing':
 diff --git a/packages/frontend/core/src/desktop/dialogs/setting/index.tsx b/packages/frontend/core/src/desktop/dialogs/setting/index.tsx
-index 825cbf6ce035fd181105e112bf5d21ea0432078a..33d56bc01bd8bcd0bfabecaf883712f699863cb0 100644
+index 825cbf6..33d56bc 100644
 --- a/packages/frontend/core/src/desktop/dialogs/setting/index.tsx
 +++ b/packages/frontend/core/src/desktop/dialogs/setting/index.tsx
 @@ -43,6 +43,7 @@ import {
@@ -1383,7 +5156,7 @@ index 825cbf6ce035fd181105e112bf5d21ea0432078a..33d56bc01bd8bcd0bfabecaf883712f6
                  open={openStarAFFiNEModal}
                  setOpen={setOpenStarAFFiNEModal}
 diff --git a/packages/frontend/core/src/desktop/dialogs/setting/setting-sidebar/index.tsx b/packages/frontend/core/src/desktop/dialogs/setting/setting-sidebar/index.tsx
-index fc2672ac639baa45d2f08a5e11d88fdaead61493..206ef111caea7aadd9490e1b0882841d7d4e5fdd 100644
+index fc2672a..206ef11 100644
 --- a/packages/frontend/core/src/desktop/dialogs/setting/setting-sidebar/index.tsx
 +++ b/packages/frontend/core/src/desktop/dialogs/setting/setting-sidebar/index.tsx
 @@ -22,6 +22,7 @@ import {
@@ -1406,7 +5179,7 @@ index fc2672ac639baa45d2f08a5e11d88fdaead61493..206ef111caea7aadd9490e1b0882841d
          <Suspense>
            <UserInfo
 diff --git a/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/index.tsx b/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/index.tsx
-index 51c0f50d5d0d5d1733393c44086944aaa16373e5..71f0b45952aae65026ffeac4b07d639378b54b8a 100644
+index 51c0f50..71f0b45 100644
 --- a/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/index.tsx
 +++ b/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/index.tsx
 @@ -25,6 +25,8 @@ import { MembersPanel } from './members';
@@ -1560,7 +5333,7 @@ index 51c0f50d5d0d5d1733393c44086944aaa16373e5..71f0b45952aae65026ffeac4b07d6393
  
    return items;
 diff --git a/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/preference/index.tsx b/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/preference/index.tsx
-index b30eb935eba3993a0e7aa7f08e047d59250ca364..c29f38244aaf0db621092b9dc40542f1f5b409cb 100644
+index b30eb93..c29f382 100644
 --- a/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/preference/index.tsx
 +++ b/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/preference/index.tsx
 @@ -19,6 +19,7 @@ import { ProfilePanel } from './profile';
@@ -1581,7 +5354,7 @@ index b30eb935eba3993a0e7aa7f08e047d59250ca364..c29f38244aaf0db621092b9dc40542f1
            )}
          </SettingRow>
 diff --git a/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/storage/index.tsx b/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/storage/index.tsx
-index 463b7536d864b573ece232f32b0631582c521df1..c74cc87844a80905955822a2c38e1d2d07b726d7 100644
+index 463b753..c74cc87 100644
 --- a/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/storage/index.tsx
 +++ b/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/storage/index.tsx
 @@ -12,6 +12,7 @@ import { BlobManagementPanel } from './blob-management';
@@ -1604,18 +5377,20 @@ index 463b7536d864b573ece232f32b0631582c521df1..c74cc87844a80905955822a2c38e1d2d
              BUILD_CONFIG.appBuildType === 'canary' && (
                <SettingWrapper>
 diff --git a/packages/frontend/core/src/desktop/pages/workspace/detail-page/detail-page-header.tsx b/packages/frontend/core/src/desktop/pages/workspace/detail-page/detail-page-header.tsx
-index 5ab599e341c9d9d9ebb788c5d8109bec23fe98eb..13b7d47f72fb5f74c1b9e971bec6f767a6503a8f 100644
+index 5ab599e..2977d2d 100644
 --- a/packages/frontend/core/src/desktop/pages/workspace/detail-page/detail-page-header.tsx
 +++ b/packages/frontend/core/src/desktop/pages/workspace/detail-page/detail-page-header.tsx
-@@ -43,6 +43,7 @@ import {
+@@ -43,6 +43,9 @@ import {
  
  import * as styles from './detail-page-header.css';
  import { useDetailPageHeaderResponsive } from './use-header-responsive';
 +import { LOCAL_ONLY } from '../../../../modules/cloud/local-only';
++import { ClassMapSendButton } from '../../../../components/classmap/share-dialog';
++import { ClassMapSlidesButton } from '../../../../components/classmap/slides-button';
  
  const Header = forwardRef<
    HTMLDivElement,
-@@ -140,7 +141,7 @@ export function JournalPageHeader({
+@@ -140,9 +143,11 @@ export function JournalPageHeader({
            containerWidth={containerWidth}
          />
        </div>
@@ -1623,8 +5398,12 @@ index 5ab599e341c9d9d9ebb788c5d8109bec23fe98eb..13b7d47f72fb5f74c1b9e971bec6f767
 +      {page && !hideShare && !LOCAL_ONLY ? (
          <SharePageButton workspace={workspace} page={page} />
        ) : null}
++      {page && LOCAL_ONLY ? <ClassMapSlidesButton pageId={page.id} /> : null}
++      {page && LOCAL_ONLY ? <ClassMapSendButton pageId={page.id} /> : null}
      </Header>
-@@ -220,7 +221,7 @@ export function NormalPageHeader({
+   );
+ }
+@@ -220,9 +225,11 @@ export function NormalPageHeader({
  
        {!hidePresent ? <DetailPageHeaderPresentButton /> : null}
  
@@ -1632,9 +5411,13 @@ index 5ab599e341c9d9d9ebb788c5d8109bec23fe98eb..13b7d47f72fb5f74c1b9e971bec6f767
 +      {page && !hideShare && !LOCAL_ONLY ? (
          <SharePageButton workspace={workspace} page={page} />
        ) : null}
++      {page && LOCAL_ONLY ? <ClassMapSlidesButton pageId={page.id} /> : null}
++      {page && LOCAL_ONLY ? <ClassMapSendButton pageId={page.id} /> : null}
  
+       {showDivider ? (
+         <Divider orientation="vertical" style={{ height: 20, marginLeft: 4 }} />
 diff --git a/packages/frontend/core/src/desktop/pages/workspace/layouts/workspace-layout.tsx b/packages/frontend/core/src/desktop/pages/workspace/layouts/workspace-layout.tsx
-index 28c50bb8b91355ade333690e0338b61373dc3aef..3961ca02588688facd7576b693372d2eeb96a54e 100644
+index 28c50bb..3961ca0 100644
 --- a/packages/frontend/core/src/desktop/pages/workspace/layouts/workspace-layout.tsx
 +++ b/packages/frontend/core/src/desktop/pages/workspace/layouts/workspace-layout.tsx
 @@ -4,6 +4,8 @@ import { useResponsiveSidebar } from '@affine/core/components/hooks/use-responsi
@@ -1661,7 +5444,7 @@ index 28c50bb8b91355ade333690e0338b61373dc3aef..3961ca02588688facd7576b693372d2e
      </SWRConfigProvider>
    );
 diff --git a/packages/frontend/core/src/modules/app-sidebar/views/sidebar-header/index.tsx b/packages/frontend/core/src/modules/app-sidebar/views/sidebar-header/index.tsx
-index 0e873df208f7dee0e96c86568378e1255f5cd2df..e1667c556bc4d9cbb91a2ef29dbaca16ba74428f 100644
+index 0e873df..e1667c5 100644
 --- a/packages/frontend/core/src/modules/app-sidebar/views/sidebar-header/index.tsx
 +++ b/packages/frontend/core/src/modules/app-sidebar/views/sidebar-header/index.tsx
 @@ -1,5 +1,6 @@
@@ -1688,7 +5471,7 @@ index 0e873df208f7dee0e96c86568378e1255f5cd2df..e1667c556bc4d9cbb91a2ef29dbaca16
    );
  };
 diff --git a/packages/frontend/core/src/modules/at-menu-config/services/index.ts b/packages/frontend/core/src/modules/at-menu-config/services/index.ts
-index 423d5d4e6530b341300f8a6fd5abbfe4a970b112..4915f4ec7490992d48dfa94fba3668822467b4b4 100644
+index 423d5d4..4915f4e 100644
 --- a/packages/frontend/core/src/modules/at-menu-config/services/index.ts
 +++ b/packages/frontend/core/src/modules/at-menu-config/services/index.ts
 @@ -50,6 +50,7 @@ import { NotificationService } from '../../notification';
@@ -1716,7 +5499,7 @@ index 423d5d4e6530b341300f8a6fd5abbfe4a970b112..4915f4ec7490992d48dfa94fba366882
      }
  
 diff --git a/packages/frontend/core/src/modules/cloud/constant.ts b/packages/frontend/core/src/modules/cloud/constant.ts
-index 9cd736bee00db555a796b8ec57635d634080686b..5bc84702dfd127e7e5d39c481057e7b4c3604d7b 100644
+index 9cd736b..5bc8470 100644
 --- a/packages/frontend/core/src/modules/cloud/constant.ts
 +++ b/packages/frontend/core/src/modules/cloud/constant.ts
 @@ -4,10 +4,11 @@ import {
@@ -1754,7 +5537,7 @@ index 9cd736bee00db555a796b8ec57635d634080686b..5bc84702dfd127e7e5d39c481057e7b4
    | 'stable'
    | 'beta'
 diff --git a/packages/frontend/core/src/modules/cloud/entities/server.ts b/packages/frontend/core/src/modules/cloud/entities/server.ts
-index aa6d425a33cb74482b1669567a4a6601e30f4faf..5204a12c132d4707611957ad5bb21a4a0820cf95 100644
+index aa6d425..5204a12 100644
 --- a/packages/frontend/core/src/modules/cloud/entities/server.ts
 +++ b/packages/frontend/core/src/modules/cloud/entities/server.ts
 @@ -8,7 +8,9 @@ import {
@@ -1778,7 +5561,7 @@ index aa6d425a33cb74482b1669567a4a6601e30f4faf..5204a12c132d4707611957ad5bb21a4a
          this.serverConfigStore.fetchServerConfig(this.baseUrl, signal)
        ).pipe(
 diff --git a/packages/frontend/core/src/modules/cloud/entities/session.ts b/packages/frontend/core/src/modules/cloud/entities/session.ts
-index e60e98ab6a99d845c9918234175410387e9747f8..62155f1f85a7656d53349affe1ee36328cd5e7b7 100644
+index e60e98a..62155f1 100644
 --- a/packages/frontend/core/src/modules/cloud/entities/session.ts
 +++ b/packages/frontend/core/src/modules/cloud/entities/session.ts
 @@ -14,6 +14,7 @@ import { tap } from 'rxjs';
@@ -1800,10 +5583,10 @@ index e60e98ab6a99d845c9918234175410387e9747f8..62155f1f85a7656d53349affe1ee3632
  
 diff --git a/packages/frontend/core/src/modules/cloud/local-only.ts b/packages/frontend/core/src/modules/cloud/local-only.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..4c4c7578f07b4d106a1ec15011c52bde910cc5c9
+index 0000000..db49048
 --- /dev/null
 +++ b/packages/frontend/core/src/modules/cloud/local-only.ts
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,29 @@
 +// ClassMap Notes: the web build runs with no server at all. Notebooks are saved only in this
 +// browser (IndexedDB), so nothing here should ever call a server: no sign-in, no sync, no AI.
 +// Desktop and mobile builds keep the original behaviour.
@@ -1820,8 +5603,21 @@ index 0000000000000000000000000000000000000000..4c4c7578f07b4d106a1ec15011c52bde
 +  }
 +  return /^es\b/i.test(navigator.language || '') ? 'es' : 'en';
 +}
++
++// ClassMap Notes: a receive link (…/notes/#receive=CODE) is remembered before the app changes
++// the address while it opens the notebook; the Send or receive dialog picks it up.
++if (LOCAL_ONLY && typeof location !== 'undefined') {
++  const m = /^#receive=([A-Za-z0-9-]+)/.exec(location.hash || '');
++  if (m) {
++    try {
++      sessionStorage.setItem('cm-notes-receive', m[1]);
++    } catch {
++      // storage blocked: the link just opens Notes
++    }
++  }
++}
 diff --git a/packages/frontend/core/src/modules/cloud/services/fetch.ts b/packages/frontend/core/src/modules/cloud/services/fetch.ts
-index b4cb0be098f75ddf82b58f47686b560b669970cf..86e30a9eda8dc39599ed4d0891d36069e73fffd7 100644
+index b4cb0be..86e30a9 100644
 --- a/packages/frontend/core/src/modules/cloud/services/fetch.ts
 +++ b/packages/frontend/core/src/modules/cloud/services/fetch.ts
 @@ -3,6 +3,7 @@ import { UserFriendlyError } from '@affine/error';
@@ -1842,7 +5638,7 @@ index b4cb0be098f75ddf82b58f47686b560b669970cf..86e30a9eda8dc39599ed4d0891d36069
          new URL(input, this.serverService.server.serverMetadata.baseUrl),
          {
 diff --git a/packages/frontend/core/src/modules/feature-flag/constant.ts b/packages/frontend/core/src/modules/feature-flag/constant.ts
-index 1b03aaa42c7fac5111b3ad4fcc2de135396e98c2..1f41d4734966790d11eaebf78950d3fe0b9de196 100644
+index 1b03aaa..1f41d47 100644
 --- a/packages/frontend/core/src/modules/feature-flag/constant.ts
 +++ b/packages/frontend/core/src/modules/feature-flag/constant.ts
 @@ -1,3 +1,4 @@
@@ -1863,7 +5659,7 @@ index 1b03aaa42c7fac5111b3ad4fcc2de135396e98c2..1f41d4734966790d11eaebf78950d3fe
    enable_ai_network_search: {
      category: 'affine',
 diff --git a/packages/frontend/core/src/modules/i18n/entities/i18n.ts b/packages/frontend/core/src/modules/i18n/entities/i18n.ts
-index f50f59af2fa10d0d560fed8b4dd2a08d26467ca6..45c493355a07cdd0ade5fd6a149840aabf6a7340 100644
+index f50f59a..45c4933 100644
 --- a/packages/frontend/core/src/modules/i18n/entities/i18n.ts
 +++ b/packages/frontend/core/src/modules/i18n/entities/i18n.ts
 @@ -10,6 +10,7 @@ import { effect, Entity, fromPromise, LiveData } from '@toeverything/infra';
@@ -1886,7 +5682,7 @@ index f50f59af2fa10d0d560fed8b4dd2a08d26467ca6..45c493355a07cdd0ade5fd6a149840aa
      this.changeLanguage(language);
    }
 diff --git a/packages/frontend/core/src/modules/open-in-app/views/open-in-app-guard.tsx b/packages/frontend/core/src/modules/open-in-app/views/open-in-app-guard.tsx
-index 8116a48f013c1a003878eedc1c95deb958294bf4..e0d7f66399723a8d2124d7200340e3e4b78d7d9e 100644
+index 8116a48..e0d7f66 100644
 --- a/packages/frontend/core/src/modules/open-in-app/views/open-in-app-guard.tsx
 +++ b/packages/frontend/core/src/modules/open-in-app/views/open-in-app-guard.tsx
 @@ -1,6 +1,7 @@
@@ -1908,7 +5704,7 @@ index 8116a48f013c1a003878eedc1c95deb958294bf4..e0d7f66399723a8d2124d7200340e3e4
    ? Fragment
    : WebOpenInAppGuard;
 diff --git a/packages/frontend/core/src/modules/workspace-engine/index.ts b/packages/frontend/core/src/modules/workspace-engine/index.ts
-index 8e5188b9cc73b0b498ad0c8f36af4caef7379af0..93989b0ace6f2a6fb0c4a6c058ffc2a079ea5f82 100644
+index 8e5188b..93989b0 100644
 --- a/packages/frontend/core/src/modules/workspace-engine/index.ts
 +++ b/packages/frontend/core/src/modules/workspace-engine/index.ts
 @@ -1,5 +1,6 @@
@@ -1945,7 +5741,7 @@ index 8e5188b9cc73b0b498ad0c8f36af4caef7379af0..93989b0ace6f2a6fb0c4a6c058ffc2a0
  
  /**
 diff --git a/packages/frontend/core/src/utils/first-app-data.ts b/packages/frontend/core/src/utils/first-app-data.ts
-index a875cfe9cca59acd9c54d7375b1b21a45c821dfe..0c8ba05b5123824ea2dbfdb3345b93b35dc50f25 100644
+index a875cfe..0c8ba05 100644
 --- a/packages/frontend/core/src/utils/first-app-data.ts
 +++ b/packages/frontend/core/src/utils/first-app-data.ts
 @@ -4,8 +4,10 @@ import '../blocksuite/block-suite-editor';
@@ -2096,7 +5892,7 @@ index a875cfe9cca59acd9c54d7375b1b21a45c821dfe..0c8ba05b5123824ea2dbfdb3345b93b3
      firstAppDataPromise = undefined;
    });
 diff --git a/packages/frontend/track/src/telemetry.ts b/packages/frontend/track/src/telemetry.ts
-index 4771cf4cd4ab7ee38e3b378127a9b0485845d215..a9d10fc3e819ef1a36a1462cd3e0eb35536e9842 100644
+index 4771cf4..a9d10fc 100644
 --- a/packages/frontend/track/src/telemetry.ts
 +++ b/packages/frontend/track/src/telemetry.ts
 @@ -75,8 +75,12 @@ let context: TelemetryContext = {
