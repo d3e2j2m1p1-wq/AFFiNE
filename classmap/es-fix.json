@@ -1,0 +1,18 @@
+{
+  "com.affine.cmdk.affine.create-new-edgeless-as": "Nueva pizarra «{{keyWord}}»",
+  "com.affine.cmdk.affine.navigation.goto-edgeless-list": "Ir a la lista de pizarras",
+  "com.affine.cmdk.affine.new-edgeless-page": "Nueva pizarra",
+  "com.affine.draw_with_a_blank_whiteboard": "Dibujar en una pizarra en blanco",
+  "com.affine.editorDefaultMode.edgeless": "Abrir como pizarra",
+  "com.affine.header.mode-switch.edgeless": "Ver como pizarra",
+  "com.affine.new_edgeless": "Nueva pizarra",
+  "com.affine.page-properties.property.edgelessTheme": "Tema de la pizarra",
+  "com.affine.page-properties.property.docPrimaryMode.tooltips": "Elige si el documento se abre como página, como pizarra o de forma automática.",
+  "com.affine.settings.editorSettings.page.edgeless-default-theme.description": "Colores predeterminados de la pizarra.",
+  "com.affine.settings.editorSettings.page.edgeless-default-theme.title": "Tema predeterminado de la pizarra",
+  "com.affine.share-menu.copy.edgeless": "Copiar enlace a la pizarra",
+  "com.affine.toastMessage.defaultMode.edgeless.message": "Este documento ahora se abre como pizarra",
+  "com.affine.editor.at-menu.create-edgeless": "Nueva pizarra «{{name}}»",
+  "com.affine.sidebarSwitch.expand": "Mostrar panel lateral",
+  "com.affine.ai.action.edgeless-only.dialog-title": "Cambia a la pizarra"
+}

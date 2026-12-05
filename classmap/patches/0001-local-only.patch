@@ -1,5 +1,5 @@
 diff --git a/blocksuite/affine/blocks/embed/src/embed-youtube-block/embed-youtube-block.ts b/blocksuite/affine/blocks/embed/src/embed-youtube-block/embed-youtube-block.ts
-index 72fa417ac..30b0567d8 100644
+index 72fa417..30b0567 100644
 --- a/blocksuite/affine/blocks/embed/src/embed-youtube-block/embed-youtube-block.ts
 +++ b/blocksuite/affine/blocks/embed/src/embed-youtube-block/embed-youtube-block.ts
 @@ -135,7 +135,8 @@ export class EmbedYoutubeBlockComponent extends EmbedBlockComponent<
@@ -13,7 +13,7 @@ index 72fa417ac..30b0567d8 100644
                            allow="fullscreen; autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
                            sandbox="allow-scripts allow-same-origin allow-presentation"
 diff --git a/blocksuite/affine/components/src/toolbar/styles.ts b/blocksuite/affine/components/src/toolbar/styles.ts
-index c0d378d74..b97b69f02 100644
+index c0d378d..b97b69f 100644
 --- a/blocksuite/affine/components/src/toolbar/styles.ts
 +++ b/blocksuite/affine/components/src/toolbar/styles.ts
 @@ -25,7 +25,11 @@ const toolbarColorKeys: Array<keyof AffineCssVariables> = [
@@ -42,7 +42,7 @@ index c0d378d74..b97b69f02 100644
    }
  `;
 diff --git a/blocksuite/affine/model/src/themes/default.ts b/blocksuite/affine/model/src/themes/default.ts
-index 3b358521a..13cfec9ff 100644
+index 3b35852..13cfec9 100644
 --- a/blocksuite/affine/model/src/themes/default.ts
 +++ b/blocksuite/affine/model/src/themes/default.ts
 @@ -45,7 +45,8 @@ const NoteBackgroundColorMap = {
@@ -56,7 +56,7 @@ index 3b358521a..13cfec9ff 100644
  } as const;
  
 diff --git a/blocksuite/affine/widgets/linked-doc/src/transformers/zip.ts b/blocksuite/affine/widgets/linked-doc/src/transformers/zip.ts
-index 5aaf22575..b020dca74 100644
+index 5aaf225..b020dca 100644
 --- a/blocksuite/affine/widgets/linked-doc/src/transformers/zip.ts
 +++ b/blocksuite/affine/widgets/linked-doc/src/transformers/zip.ts
 @@ -11,8 +11,21 @@ import { download, Unzip, Zip } from './utils.js';
@@ -101,7 +101,7 @@ index 5aaf22575..b020dca74 100644
    importDocs,
  };
 diff --git a/packages/frontend/apps/web/src/app.tsx b/packages/frontend/apps/web/src/app.tsx
-index 289fc4577..bcfeb37fb 100644
+index 289fc45..bcfeb37 100644
 --- a/packages/frontend/apps/web/src/app.tsx
 +++ b/packages/frontend/apps/web/src/app.tsx
 @@ -53,6 +53,10 @@ window.addEventListener('blur', () => {
@@ -115,8 +115,23 @@ index 289fc4577..bcfeb37fb 100644
  const framework = new Framework();
  configureCommonModules(framework);
  configureBrowserWorkbenchModule(framework);
+diff --git a/packages/frontend/component/src/ui/button/icon-button.tsx b/packages/frontend/component/src/ui/button/icon-button.tsx
+index 161c41d..8e132bc 100644
+--- a/packages/frontend/component/src/ui/button/icon-button.tsx
++++ b/packages/frontend/component/src/ui/button/icon-button.tsx
+@@ -75,6 +75,10 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
+         prefix={children ?? icon}
+         prefixClassName={iconClassName}
+         prefixStyle={iconStyle}
++        // ClassMap Notes: an icon button says its tooltip to screen readers
++        aria-label={
++          typeof otherProps.tooltip === 'string' ? otherProps.tooltip : undefined
++        }
+         {...otherProps}
+       />
+     );
 diff --git a/packages/frontend/core/src/blocksuite/block-suite-header/menu/index.tsx b/packages/frontend/core/src/blocksuite/block-suite-header/menu/index.tsx
-index 9437bda07..07885bc58 100644
+index 9437bda..07885bc 100644
 --- a/packages/frontend/core/src/blocksuite/block-suite-header/menu/index.tsx
 +++ b/packages/frontend/core/src/blocksuite/block-suite-header/menu/index.tsx
 @@ -49,6 +49,7 @@ import { useCallback, useState } from 'react';
@@ -151,8 +166,34 @@ index 9437bda07..07885bc58 100644
        <MenuSeparator />
        {!isJournal && (
          <MenuItem
+diff --git a/packages/frontend/core/src/blocksuite/block-suite-mode-switch/index.tsx b/packages/frontend/core/src/blocksuite/block-suite-mode-switch/index.tsx
+index 4b59432..362e9cc 100644
+--- a/packages/frontend/core/src/blocksuite/block-suite-mode-switch/index.tsx
++++ b/packages/frontend/core/src/blocksuite/block-suite-mode-switch/index.tsx
+@@ -112,12 +112,18 @@ export const PureEditorModeSwitch = ({
+   hidePage,
+   hideEdgeless,
+ }: PureEditorModeSwitchProps) => {
++  const t = useI18n();
++  // ClassMap Notes: each icon says its name to screen readers
+   const items = useMemo(
+     () => [
+-      ...(hidePage ? [] : [PageRadioItem]),
+-      ...(hideEdgeless ? [] : [EdgelessRadioItem]),
++      ...(hidePage
++        ? []
++        : [{ ...PageRadioItem, attrs: { 'aria-label': t['com.affine.pageMode.page']() } }]),
++      ...(hideEdgeless
++        ? []
++        : [{ ...EdgelessRadioItem, attrs: { 'aria-label': t['com.affine.pageMode.edgeless']() } }]),
+     ],
+-    [hideEdgeless, hidePage]
++    [hideEdgeless, hidePage, t]
+   );
+   return (
+     <RadioGroup
 diff --git a/packages/frontend/core/src/blocksuite/view-extensions/link-preview-service/link-preview-service.ts b/packages/frontend/core/src/blocksuite/view-extensions/link-preview-service/link-preview-service.ts
-index 5c94c37ef..220153d4e 100644
+index 5c94c37..220153d 100644
 --- a/packages/frontend/core/src/blocksuite/view-extensions/link-preview-service/link-preview-service.ts
 +++ b/packages/frontend/core/src/blocksuite/view-extensions/link-preview-service/link-preview-service.ts
 @@ -6,8 +6,10 @@ import {
@@ -199,7 +240,7 @@ index 5c94c37ef..220153d4e 100644
  }
 diff --git a/packages/frontend/core/src/components/classmap/backup-panel.tsx b/packages/frontend/core/src/components/classmap/backup-panel.tsx
 new file mode 100644
-index 000000000..8ad337fcd
+index 0000000..8ad337f
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/backup-panel.tsx
 @@ -0,0 +1,135 @@
@@ -340,7 +381,7 @@ index 000000000..8ad337fcd
 +};
 diff --git a/packages/frontend/core/src/components/classmap/backup.ts b/packages/frontend/core/src/components/classmap/backup.ts
 new file mode 100644
-index 000000000..73f575f88
+index 0000000..73f575f
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/backup.ts
 @@ -0,0 +1,95 @@
@@ -441,7 +482,7 @@ index 000000000..73f575f88
 +}
 diff --git a/packages/frontend/core/src/components/classmap/board-live.ts b/packages/frontend/core/src/components/classmap/board-live.ts
 new file mode 100644
-index 000000000..a58576f84
+index 0000000..a58576f
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/board-live.ts
 @@ -0,0 +1,94 @@
@@ -541,7 +582,7 @@ index 000000000..a58576f84
 +}
 diff --git a/packages/frontend/core/src/components/classmap/board-ops.ts b/packages/frontend/core/src/components/classmap/board-ops.ts
 new file mode 100644
-index 000000000..3a6e2894d
+index 0000000..3a6e289
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/board-ops.ts
 @@ -0,0 +1,447 @@
@@ -994,7 +1035,7 @@ index 000000000..3a6e2894d
 +};
 diff --git a/packages/frontend/core/src/components/classmap/board-tools.tsx b/packages/frontend/core/src/components/classmap/board-tools.tsx
 new file mode 100644
-index 000000000..2837801aa
+index 0000000..85a5c44
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/board-tools.tsx
 @@ -0,0 +1,1136 @@
@@ -1043,7 +1084,7 @@ index 000000000..2837801aa
 +const ES = classmapLanguage() === 'es';
 +const t = ES
 +  ? {
-+      tools: 'Herramientas de clase',
++      tools: 'Herramientas de la pizarra',
 +      sticky: 'Nota adhesiva',
 +      stamps: 'Sellos',
 +      emotes: 'Reacciones',
@@ -1072,9 +1113,9 @@ index 000000000..2837801aa
 +      timeUp: '¡Tiempo!',
 +      sound: 'Sonido',
 +      soundOff: 'Sin sonido',
-+      noClasses: 'Todavía no hay clases en este dispositivo. Crea una en los planos de asientos de ClassMap.',
++      noClasses: 'Todavía no hay planos de asientos en este dispositivo. Crea uno en ClassMap.',
 +      openClassMap: 'Abrir ClassMap',
-+      klass: 'Clase',
++      klass: 'Plano de asientos',
 +      noRepeat: 'No repetir nombres',
 +      pick: 'Elegir',
 +      pickAgain: 'Elegir otro',
@@ -1086,12 +1127,12 @@ index 000000000..2837801aa
 +      shuffle: 'Mezclar otra vez',
 +      putOnBoard: 'Poner en la pizarra',
 +      group: (n: number) => `Grupo ${n}`,
-+      people: (n: number) => `${n} ${n === 1 ? 'estudiante' : 'estudiantes'}`,
++      people: (n: number) => `${n} ${n === 1 ? 'persona' : 'personas'}`,
 +      voteHint: (left: number) => `Votación: toca notas adhesivas para poner tus puntos (te quedan ${left}). Tócala otra vez para quitarlo.`,
 +      noDots: 'Ya usaste todos tus puntos. Toca una nota con punto para quitarlo.',
 +    }
 +  : {
-+      tools: 'Class tools',
++      tools: 'Board tools',
 +      sticky: 'Sticky note',
 +      stamps: 'Stamps',
 +      emotes: 'Emotes',
@@ -1120,9 +1161,9 @@ index 000000000..2837801aa
 +      timeUp: "Time's up!",
 +      sound: 'Sound',
 +      soundOff: 'No sound',
-+      noClasses: "There are no classes on this device yet. Make one in ClassMap's seating charts.",
++      noClasses: 'There are no seating charts on this device yet. Make one in ClassMap.',
 +      openClassMap: 'Open ClassMap',
-+      klass: 'Class',
++      klass: 'Seating chart',
 +      noRepeat: "Don't repeat names",
 +      pick: 'Pick',
 +      pickAgain: 'Pick another',
@@ -1134,7 +1175,7 @@ index 000000000..2837801aa
 +      shuffle: 'Shuffle again',
 +      putOnBoard: 'Put on the board',
 +      group: (n: number) => `Group ${n}`,
-+      people: (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`,
++      people: (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`,
 +      voteHint: (left: number) => `Dot vote: tap sticky notes to put your dots (${left} left). Tap one again to take it back.`,
 +      noDots: "You've used all your dots. Tap a note with your dot to take it back.",
 +    };
@@ -2136,7 +2177,7 @@ index 000000000..2837801aa
 +};
 diff --git a/packages/frontend/core/src/components/classmap/chime.ts b/packages/frontend/core/src/components/classmap/chime.ts
 new file mode 100644
-index 000000000..7b1e071f9
+index 0000000..7b1e071
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/chime.ts
 @@ -0,0 +1,108 @@
@@ -2250,7 +2291,7 @@ index 000000000..7b1e071f9
 +export const isRinging = () => !!current;
 diff --git a/packages/frontend/core/src/components/classmap/classes.ts b/packages/frontend/core/src/components/classmap/classes.ts
 new file mode 100644
-index 000000000..da695a860
+index 0000000..da695a8
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/classes.ts
 @@ -0,0 +1,83 @@
@@ -2339,7 +2380,7 @@ index 000000000..da695a860
 +}
 diff --git a/packages/frontend/core/src/components/classmap/classmap-extras.tsx b/packages/frontend/core/src/components/classmap/classmap-extras.tsx
 new file mode 100644
-index 000000000..bcb1aff20
+index 0000000..bcb1aff
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/classmap-extras.tsx
 @@ -0,0 +1,132 @@
@@ -2477,7 +2518,7 @@ index 000000000..bcb1aff20
 +};
 diff --git a/packages/frontend/core/src/components/classmap/lesson-ui.tsx b/packages/frontend/core/src/components/classmap/lesson-ui.tsx
 new file mode 100644
-index 000000000..6a6aed55f
+index 0000000..6a6aed5
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/lesson-ui.tsx
 @@ -0,0 +1,536 @@
@@ -3019,7 +3060,7 @@ index 000000000..6a6aed55f
 +};
 diff --git a/packages/frontend/core/src/components/classmap/lesson.ts b/packages/frontend/core/src/components/classmap/lesson.ts
 new file mode 100644
-index 000000000..9f061b84c
+index 0000000..9f061b8
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/lesson.ts
 @@ -0,0 +1,100 @@
@@ -3125,7 +3166,7 @@ index 000000000..9f061b84c
 +}
 diff --git a/packages/frontend/core/src/components/classmap/live-approval.ts b/packages/frontend/core/src/components/classmap/live-approval.ts
 new file mode 100644
-index 000000000..5afd13e47
+index 0000000..5afd13e
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/live-approval.ts
 @@ -0,0 +1,514 @@
@@ -3645,7 +3686,7 @@ index 000000000..5afd13e47
 +}
 diff --git a/packages/frontend/core/src/components/classmap/live-dialog.tsx b/packages/frontend/core/src/components/classmap/live-dialog.tsx
 new file mode 100644
-index 000000000..fcef02cc0
+index 0000000..7ae1816
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/live-dialog.tsx
 @@ -0,0 +1,1067 @@
@@ -3712,7 +3753,7 @@ index 000000000..fcef02cc0
 +      intro:
 +        'Trabajen juntos en esta página, en vivo. Cada uno ve el cursor y los cambios de los demás al momento.',
 +      people: 'Con otras personas',
-+      peopleSub: 'Para planificar con otros docentes. Hasta 4 personas entran con un código.',
++      peopleSub: 'Para trabajar con otras personas. Hasta 4 entran con un código.',
 +      devices: 'Mis dispositivos',
 +      devicesSub: 'Tu computadora y tu iPad en la misma página.',
 +      yourName: 'Tu nombre (lo ven los demás)',
@@ -3792,8 +3833,8 @@ index 000000000..fcef02cc0
 +        `Se cortó la conexión de ${h}. Puedes seguir añadiendo cosas: irán para su aprobación cuando vuelva.`,
 +      blockedAdd: (h: string) => `Aquí puedes añadir cosas. Para mover o cambiar lo que ya hay, pídeselo a ${h}.`,
 +      blockedOffline: 'Sin conexión solo puedes añadir cosas. Mover o cambiar lo que ya hay espera a que vuelva la conexión.',
-+      klass: 'Con una clase',
-+      klassSub: 'Hasta 39 estudiantes entran desde su teléfono o Chromebook con el código QR.',
++      klass: 'Con un grupo',
++      klassSub: 'Hasta 39 personas entran desde su teléfono o Chromebook con el código QR.',
 +      canStickies: 'Solo notas adhesivas y sellos',
 +      canStickiesSub: 'Lo que añadan espera en un marco «Esperando» al lado de la pizarra hasta que lo apruebes.',
 +      autoApprove: 'Aprobar todo al momento',
@@ -3822,7 +3863,7 @@ index 000000000..fcef02cc0
 +      title: 'Live board',
 +      intro: "Work on this page together, live. Everyone sees each other's cursors and changes as they happen.",
 +      people: 'With other people',
-+      peopleSub: 'For planning with other teachers. Up to 4 people join with a code.',
++      peopleSub: 'For working with others. Up to 4 people join with a code.',
 +      devices: 'My devices',
 +      devicesSub: 'Your computer and your iPad on the same page.',
 +      yourName: 'Your name (others see it)',
@@ -3901,8 +3942,8 @@ index 000000000..fcef02cc0
 +        `${h}'s connection dropped. You can keep adding things: they go for approval when ${h} is back.`,
 +      blockedAdd: (h: string) => `You can add things here. To move or change what's already there, ask ${h}.`,
 +      blockedOffline: "While offline you can only add things. Moving or changing what's already there waits until you're back.",
-+      klass: 'With a class',
-+      klassSub: 'Up to 39 students join from a phone or Chromebook with the QR code.',
++      klass: 'With a group',
++      klassSub: 'Up to 39 people join from a phone or Chromebook with the QR code.',
 +      canStickies: 'Sticky notes and stamps only',
 +      canStickiesSub: 'What they add waits in a "Waiting" frame beside the board until you approve it.',
 +      autoApprove: 'Approve everything as it comes',
@@ -4718,7 +4759,7 @@ index 000000000..fcef02cc0
 +};
 diff --git a/packages/frontend/core/src/components/classmap/live-link.ts b/packages/frontend/core/src/components/classmap/live-link.ts
 new file mode 100644
-index 000000000..cb084b21c
+index 0000000..cb084b2
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/live-link.ts
 @@ -0,0 +1,621 @@
@@ -5345,7 +5386,7 @@ index 000000000..cb084b21c
 +}
 diff --git a/packages/frontend/core/src/components/classmap/live-session.ts b/packages/frontend/core/src/components/classmap/live-session.ts
 new file mode 100644
-index 000000000..6296e51c5
+index 0000000..6296e51
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/live-session.ts
 @@ -0,0 +1,900 @@
@@ -6251,7 +6292,7 @@ index 000000000..6296e51c5
 +(globalThis as any).__cmLiveDrop = (ms: number) => guest?.dropFor(ms);
 diff --git a/packages/frontend/core/src/components/classmap/notes-share.ts b/packages/frontend/core/src/components/classmap/notes-share.ts
 new file mode 100644
-index 000000000..0faff25e3
+index 0000000..0faff25
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/notes-share.ts
 @@ -0,0 +1,117 @@
@@ -6374,7 +6415,7 @@ index 000000000..0faff25e3
 +}
 diff --git a/packages/frontend/core/src/components/classmap/qrcode-generator.d.ts b/packages/frontend/core/src/components/classmap/qrcode-generator.d.ts
 new file mode 100644
-index 000000000..da4e5fac2
+index 0000000..da4e5fa
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/qrcode-generator.d.ts
 @@ -0,0 +1,8 @@
@@ -6388,7 +6429,7 @@ index 000000000..da4e5fac2
 +export default qrcode;
 diff --git a/packages/frontend/core/src/components/classmap/qrcode-generator.js b/packages/frontend/core/src/components/classmap/qrcode-generator.js
 new file mode 100644
-index 000000000..cd3c6b5d0
+index 0000000..cd3c6b5
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/qrcode-generator.js
 @@ -0,0 +1,2292 @@
@@ -8686,7 +8727,7 @@ index 000000000..cd3c6b5d0
 +export default qrcode;
 diff --git a/packages/frontend/core/src/components/classmap/share-dialog.tsx b/packages/frontend/core/src/components/classmap/share-dialog.tsx
 new file mode 100644
-index 000000000..f6aa32fc6
+index 0000000..f6aa32f
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/share-dialog.tsx
 @@ -0,0 +1,718 @@
@@ -9410,7 +9451,7 @@ index 000000000..f6aa32fc6
 +);
 diff --git a/packages/frontend/core/src/components/classmap/slides-button.tsx b/packages/frontend/core/src/components/classmap/slides-button.tsx
 new file mode 100644
-index 000000000..6a6921def
+index 0000000..6a6921d
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/slides-button.tsx
 @@ -0,0 +1,65 @@
@@ -9481,7 +9522,7 @@ index 000000000..6a6921def
 +};
 diff --git a/packages/frontend/core/src/components/classmap/templates.ts b/packages/frontend/core/src/components/classmap/templates.ts
 new file mode 100644
-index 000000000..662793bab
+index 0000000..662793b
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/templates.ts
 @@ -0,0 +1,451 @@
@@ -9938,7 +9979,7 @@ index 000000000..662793bab
 +}
 diff --git a/packages/frontend/core/src/components/classmap/transfer.ts b/packages/frontend/core/src/components/classmap/transfer.ts
 new file mode 100644
-index 000000000..ab4d47c6a
+index 0000000..ab4d47c
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/transfer.ts
 @@ -0,0 +1,502 @@
@@ -10444,8 +10485,34 @@ index 000000000..ab4d47c6a
 +    },
 +  };
 +}
+diff --git a/packages/frontend/core/src/components/pure/header-drop-down-button/index.tsx b/packages/frontend/core/src/components/pure/header-drop-down-button/index.tsx
+index d77c081..a25804e 100644
+--- a/packages/frontend/core/src/components/pure/header-drop-down-button/index.tsx
++++ b/packages/frontend/core/src/components/pure/header-drop-down-button/index.tsx
+@@ -1,6 +1,7 @@
+ import type { IconButtonProps } from '@affine/component/ui/button';
+ import { IconButton } from '@affine/component/ui/button';
+ import { MoreHorizontalIcon } from '@blocksuite/icons/rc';
++import { useI18n } from '@affine/i18n';
+ import { forwardRef } from 'react';
+ 
+ import { headerMenuTrigger } from './styles.css';
+@@ -9,9 +10,13 @@ export const HeaderDropDownButton = forwardRef<
+   HTMLButtonElement,
+   Omit<IconButtonProps, 'children'>
+ >((props, ref) => {
++  const t = useI18n();
++  // ClassMap Notes: a name for screen readers
++  const label = /^es/.test(t.language || '') ? 'Más opciones' : 'More options';
+   return (
+     <IconButton
+       ref={ref}
++      aria-label={label}
+       {...props}
+       data-testid="header-dropDownButton"
+       className={headerMenuTrigger}
 diff --git a/packages/frontend/core/src/components/root-app-sidebar/index.tsx b/packages/frontend/core/src/components/root-app-sidebar/index.tsx
-index 2e0bddddc..597ed4961 100644
+index 2e0bddd..597ed49 100644
 --- a/packages/frontend/core/src/components/root-app-sidebar/index.tsx
 +++ b/packages/frontend/core/src/components/root-app-sidebar/index.tsx
 @@ -21,6 +21,7 @@ import type { Store } from '@blocksuite/affine/store';
@@ -10522,7 +10589,7 @@ index 2e0bddddc..597ed4961 100644
      </AppSidebar>
    );
 diff --git a/packages/frontend/core/src/components/top-tip.tsx b/packages/frontend/core/src/components/top-tip.tsx
-index 98b1dbec8..bc0498662 100644
+index 98b1dbe..bc04986 100644
 --- a/packages/frontend/core/src/components/top-tip.tsx
 +++ b/packages/frontend/core/src/components/top-tip.tsx
 @@ -6,6 +6,7 @@ import { useCallback, useState } from 'react';
@@ -10542,7 +10609,7 @@ index 98b1dbec8..bc0498662 100644
      workspace.flavour === 'local'
    ) {
 diff --git a/packages/frontend/core/src/components/workspace-selector/user-with-workspace-list/workspace-list/index.tsx b/packages/frontend/core/src/components/workspace-selector/user-with-workspace-list/workspace-list/index.tsx
-index 44f589be5..b26649431 100644
+index 44f589b..b266494 100644
 --- a/packages/frontend/core/src/components/workspace-selector/user-with-workspace-list/workspace-list/index.tsx
 +++ b/packages/frontend/core/src/components/workspace-selector/user-with-workspace-list/workspace-list/index.tsx
 @@ -34,6 +34,7 @@ import { useCallback, useMemo } from 'react';
@@ -10573,8 +10640,30 @@ index 44f589be5..b26649431 100644
    return (
      <>
        {/* 1. affine-cloud */}
+diff --git a/packages/frontend/core/src/desktop/components/app-container/index.tsx b/packages/frontend/core/src/desktop/components/app-container/index.tsx
+index 85c9d27..7a3421f 100644
+--- a/packages/frontend/core/src/desktop/components/app-container/index.tsx
++++ b/packages/frontend/core/src/desktop/components/app-container/index.tsx
+@@ -8,6 +8,7 @@ import {
+ } from '@affine/core/modules/app-sidebar/views';
+ import { AppTabsHeader } from '@affine/core/modules/app-tabs-header';
+ import { NavigationButtons } from '@affine/core/modules/navigation';
++import { LOCAL_ONLY } from '@affine/core/modules/cloud/local-only';
+ import { WorkspaceService } from '@affine/core/modules/workspace';
+ import {
+   useLiveData,
+@@ -95,7 +96,8 @@ const BrowserLayout = ({
+ 
+   return (
+     <div className={styles.browserAppViewContainer}>
+-      <OpenInAppCard />
++      {/* ClassMap Notes: there's no app to open or download, so no "Open in app" card */}
++      {LOCAL_ONLY ? null : <OpenInAppCard />}
+       {fallback ? <AppSidebarFallback /> : isInWorkspace && <RootAppSidebar />}
+       <MainContainer>{children}</MainContainer>
+     </div>
 diff --git a/packages/frontend/core/src/desktop/components/document-title/index.tsx b/packages/frontend/core/src/desktop/components/document-title/index.tsx
-index 7b229862f..9c2fe328a 100644
+index 7b22986..9c2fe32 100644
 --- a/packages/frontend/core/src/desktop/components/document-title/index.tsx
 +++ b/packages/frontend/core/src/desktop/components/document-title/index.tsx
 @@ -3,6 +3,10 @@ import { WorkbenchService } from '@affine/core/modules/workbench';
@@ -10602,8 +10691,28 @@ index 7b229862f..9c2fe328a 100644
      };
    }, [notificationCount, viewTitle]);
  
+diff --git a/packages/frontend/core/src/desktop/components/navigation-panel/tree/node.tsx b/packages/frontend/core/src/desktop/components/navigation-panel/tree/node.tsx
+index 077b47d..fc15d19 100644
+--- a/packages/frontend/core/src/desktop/components/navigation-panel/tree/node.tsx
++++ b/packages/frontend/core/src/desktop/components/navigation-panel/tree/node.tsx
+@@ -21,6 +21,7 @@ import type { DocPermissionActions } from '@affine/core/modules/permissions';
+ import { WorkbenchLink } from '@affine/core/modules/workbench';
+ import type { AffineDNDData } from '@affine/core/types/dnd';
+ import { useI18n } from '@affine/i18n';
++
+ import {
+   ArrowDownSmallIcon,
+   EditIcon,
+@@ -487,6 +488,7 @@ export const NavigationPanelTreeNode = ({
+               <IconButton
+                 size="16"
+                 data-testid="navigation-panel-tree-node-operation-button"
++                aria-label={/^es/.test(t.language || '') ? 'Más opciones' : 'More options'} // ClassMap Notes: a name for screen readers
+                 style={{ marginLeft: 4 }}
+               >
+                 <MoreHorizontalIcon />
 diff --git a/packages/frontend/core/src/desktop/dialogs/import/index.tsx b/packages/frontend/core/src/desktop/dialogs/import/index.tsx
-index 3a452c89d..914b1bdb4 100644
+index 3a452c8..914b1bd 100644
 --- a/packages/frontend/core/src/desktop/dialogs/import/index.tsx
 +++ b/packages/frontend/core/src/desktop/dialogs/import/index.tsx
 @@ -61,6 +61,7 @@ import {
@@ -10629,7 +10738,7 @@ index 3a452c89d..914b1bdb4 100644
            className={style.link}
 diff --git a/packages/frontend/core/src/desktop/dialogs/setting/general-setting/about/classmap-about.tsx b/packages/frontend/core/src/desktop/dialogs/setting/general-setting/about/classmap-about.tsx
 new file mode 100644
-index 000000000..9f7c1dd43
+index 0000000..61608f1
 --- /dev/null
 +++ b/packages/frontend/core/src/desktop/dialogs/setting/general-setting/about/classmap-about.tsx
 @@ -0,0 +1,100 @@
@@ -10651,14 +10760,14 @@ index 000000000..9f7c1dd43
 +  ? {
 +      title: 'Acerca de ClassMap Notes',
 +      subtitle:
-+        'Notas de planificación y una pizarra para la clase, parte de ClassMap.',
++        'Notas y una pizarra para compartir, parte de ClassMap.',
 +      version: 'Versión',
 +      device: 'Tus notas se quedan en este dispositivo',
 +      deviceDesc:
 +        'Todo se guarda solo en este navegador. No se sube nada, no hay cuentas y sigue funcionando sin internet. Si borras los datos de este sitio en el navegador, se borran tus notas, así que exporta las páginas que quieras conservar.',
 +      links: 'Enlaces',
 +      back: 'Volver a ClassMap',
-+      guide: 'Guía para maestros',
++      guide: 'Guía',
 +      licence: 'Licencia de código abierto',
 +      credit: 'Créditos',
 +      creditDesc:
@@ -10666,14 +10775,14 @@ index 000000000..9f7c1dd43
 +    }
 +  : {
 +      title: 'About ClassMap Notes',
-+      subtitle: 'Planning notes and a class whiteboard, part of ClassMap.',
++      subtitle: 'Notes and a whiteboard to share, part of ClassMap.',
 +      version: 'Version',
 +      device: 'Your notes stay on this device',
 +      deviceDesc:
 +        "Everything is saved in this browser only. Nothing is uploaded, there are no accounts, and it keeps working without internet. Clearing this site's data in the browser deletes your notes, so export the pages you want to keep.",
 +      links: 'Links',
 +      back: 'Back to ClassMap',
-+      guide: 'Guide for teachers',
++      guide: 'Guide',
 +      licence: 'Open-source licence',
 +      credit: 'Credits',
 +      creditDesc:
@@ -10734,7 +10843,7 @@ index 000000000..9f7c1dd43
 +  );
 +};
 diff --git a/packages/frontend/core/src/desktop/dialogs/setting/general-setting/appearance/index.tsx b/packages/frontend/core/src/desktop/dialogs/setting/general-setting/appearance/index.tsx
-index bdb1ff27a..5df7b74ef 100644
+index bdb1ff2..5df7b74 100644
 --- a/packages/frontend/core/src/desktop/dialogs/setting/general-setting/appearance/index.tsx
 +++ b/packages/frontend/core/src/desktop/dialogs/setting/general-setting/appearance/index.tsx
 @@ -17,6 +17,7 @@ import { useAppSettingHelper } from '../../../../../components/hooks/affine/use-
@@ -10756,7 +10865,7 @@ index bdb1ff27a..5df7b74ef 100644
            <SettingRow
              name={t['com.affine.setting.appearance.open-in-app']()}
 diff --git a/packages/frontend/core/src/desktop/dialogs/setting/general-setting/index.tsx b/packages/frontend/core/src/desktop/dialogs/setting/general-setting/index.tsx
-index 33436fa49..fd686f911 100644
+index 33436fa..fd686f9 100644
 --- a/packages/frontend/core/src/desktop/dialogs/setting/general-setting/index.tsx
 +++ b/packages/frontend/core/src/desktop/dialogs/setting/general-setting/index.tsx
 @@ -29,6 +29,8 @@ import { MeetingsSettings } from './meetings';
@@ -10778,7 +10887,7 @@ index 33436fa49..fd686f911 100644
        return <AFFiNEPricingPlans />;
      case 'billing':
 diff --git a/packages/frontend/core/src/desktop/dialogs/setting/index.tsx b/packages/frontend/core/src/desktop/dialogs/setting/index.tsx
-index 825cbf6ce..33d56bc01 100644
+index 825cbf6..33d56bc 100644
 --- a/packages/frontend/core/src/desktop/dialogs/setting/index.tsx
 +++ b/packages/frontend/core/src/desktop/dialogs/setting/index.tsx
 @@ -43,6 +43,7 @@ import {
@@ -10840,7 +10949,7 @@ index 825cbf6ce..33d56bc01 100644
                  open={openStarAFFiNEModal}
                  setOpen={setOpenStarAFFiNEModal}
 diff --git a/packages/frontend/core/src/desktop/dialogs/setting/setting-sidebar/index.tsx b/packages/frontend/core/src/desktop/dialogs/setting/setting-sidebar/index.tsx
-index fc2672ac6..206ef111c 100644
+index fc2672a..206ef11 100644
 --- a/packages/frontend/core/src/desktop/dialogs/setting/setting-sidebar/index.tsx
 +++ b/packages/frontend/core/src/desktop/dialogs/setting/setting-sidebar/index.tsx
 @@ -22,6 +22,7 @@ import {
@@ -10863,7 +10972,7 @@ index fc2672ac6..206ef111c 100644
          <Suspense>
            <UserInfo
 diff --git a/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/index.tsx b/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/index.tsx
-index 51c0f50d5..71f0b4595 100644
+index 51c0f50..71f0b45 100644
 --- a/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/index.tsx
 +++ b/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/index.tsx
 @@ -25,6 +25,8 @@ import { MembersPanel } from './members';
@@ -11017,7 +11126,7 @@ index 51c0f50d5..71f0b4595 100644
  
    return items;
 diff --git a/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/preference/index.tsx b/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/preference/index.tsx
-index b30eb935e..c29f38244 100644
+index b30eb93..c29f382 100644
 --- a/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/preference/index.tsx
 +++ b/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/preference/index.tsx
 @@ -19,6 +19,7 @@ import { ProfilePanel } from './profile';
@@ -11038,7 +11147,7 @@ index b30eb935e..c29f38244 100644
            )}
          </SettingRow>
 diff --git a/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/storage/index.tsx b/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/storage/index.tsx
-index 463b7536d..c74cc8784 100644
+index 463b753..c74cc87 100644
 --- a/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/storage/index.tsx
 +++ b/packages/frontend/core/src/desktop/dialogs/setting/workspace-setting/storage/index.tsx
 @@ -12,6 +12,7 @@ import { BlobManagementPanel } from './blob-management';
@@ -11061,7 +11170,7 @@ index 463b7536d..c74cc8784 100644
              BUILD_CONFIG.appBuildType === 'canary' && (
                <SettingWrapper>
 diff --git a/packages/frontend/core/src/desktop/pages/workspace/detail-page/detail-page-header.tsx b/packages/frontend/core/src/desktop/pages/workspace/detail-page/detail-page-header.tsx
-index 5ab599e34..e480d9555 100644
+index 5ab599e..e480d95 100644
 --- a/packages/frontend/core/src/desktop/pages/workspace/detail-page/detail-page-header.tsx
 +++ b/packages/frontend/core/src/desktop/pages/workspace/detail-page/detail-page-header.tsx
 @@ -43,6 +43,10 @@ import {
@@ -11104,7 +11213,7 @@ index 5ab599e34..e480d9555 100644
        {showDivider ? (
          <Divider orientation="vertical" style={{ height: 20, marginLeft: 4 }} />
 diff --git a/packages/frontend/core/src/desktop/pages/workspace/layouts/workspace-layout.tsx b/packages/frontend/core/src/desktop/pages/workspace/layouts/workspace-layout.tsx
-index 28c50bb8b..3961ca025 100644
+index 28c50bb..3961ca0 100644
 --- a/packages/frontend/core/src/desktop/pages/workspace/layouts/workspace-layout.tsx
 +++ b/packages/frontend/core/src/desktop/pages/workspace/layouts/workspace-layout.tsx
 @@ -4,6 +4,8 @@ import { useResponsiveSidebar } from '@affine/core/components/hooks/use-responsi
@@ -11130,8 +11239,41 @@ index 28c50bb8b..3961ca025 100644
        <uniReactRoot.Root />
      </SWRConfigProvider>
    );
+diff --git a/packages/frontend/core/src/modules/app-sidebar/views/index.tsx b/packages/frontend/core/src/modules/app-sidebar/views/index.tsx
+index 233440a..49202b6 100644
+--- a/packages/frontend/core/src/modules/app-sidebar/views/index.tsx
++++ b/packages/frontend/core/src/modules/app-sidebar/views/index.tsx
+@@ -17,6 +17,7 @@ import { useCallback, useContext, useEffect, useMemo } from 'react';
+ import { WorkbenchService } from '../../workbench';
+ import { allowedSplitViewEntityTypes } from '../../workbench/view/split-view/types';
+ import { WorkspaceService } from '../../workspace';
++import { LOCAL_ONLY } from '../../cloud/local-only';
+ import { AppSidebarService } from '../services/app-sidebar';
+ import * as styles from './fallback.css';
+ import {
+@@ -50,6 +51,20 @@ export function AppSidebar({ children }: PropsWithChildren) {
+   const open = useLiveData(appSidebarService.open$);
+   const width = useLiveData(appSidebarService.width$);
+   const smallScreenMode = useLiveData(appSidebarService.smallScreenMode$);
++  // ClassMap Notes: on a phone the sidebar slides over the page (tap outside to close) and starts
++  // closed, so the page isn't squeezed into a narrow column
++  useEffect(() => {
++    if (!LOCAL_ONLY || typeof matchMedia === 'undefined') return;
++    const mq = matchMedia('(max-width: 767px)');
++    const apply = (first: boolean) => {
++      appSidebarService.smallScreenMode$.next(mq.matches);
++      if (first && mq.matches) appSidebarService.setOpen(false);
++    };
++    apply(true);
++    const onChange = () => apply(false);
++    mq.addEventListener('change', onChange);
++    return () => mq.removeEventListener('change', onChange);
++  }, [appSidebarService]);
+   const hovering = useLiveData(appSidebarService.hovering$) && open !== true;
+   const resizing = useLiveData(appSidebarService.resizing$);
+ 
 diff --git a/packages/frontend/core/src/modules/app-sidebar/views/sidebar-header/index.tsx b/packages/frontend/core/src/modules/app-sidebar/views/sidebar-header/index.tsx
-index 0e873df20..e1667c556 100644
+index 0e873df..e1667c5 100644
 --- a/packages/frontend/core/src/modules/app-sidebar/views/sidebar-header/index.tsx
 +++ b/packages/frontend/core/src/modules/app-sidebar/views/sidebar-header/index.tsx
 @@ -1,5 +1,6 @@
@@ -11157,8 +11299,40 @@ index 0e873df20..e1667c556 100644
      </div>
    );
  };
+diff --git a/packages/frontend/core/src/modules/app-sidebar/views/sidebar-header/sidebar-switch.tsx b/packages/frontend/core/src/modules/app-sidebar/views/sidebar-header/sidebar-switch.tsx
+index fba6c7e..dbe8f52 100644
+--- a/packages/frontend/core/src/modules/app-sidebar/views/sidebar-header/sidebar-switch.tsx
++++ b/packages/frontend/core/src/modules/app-sidebar/views/sidebar-header/sidebar-switch.tsx
+@@ -1,5 +1,6 @@
+ import { IconButton } from '@affine/component';
+ import { NotificationCountService } from '@affine/core/modules/notification';
++import { useI18n } from '@affine/i18n';
+ import { track } from '@affine/track';
+ import { SidebarIcon } from '@blocksuite/icons/rc';
+ import { useLiveData, useService } from '@toeverything/infra';
+@@ -16,6 +17,7 @@ export const SidebarSwitch = ({
+   show: boolean;
+   className?: string;
+ }) => {
++  const t = useI18n();
+   const notificationCountService = useService(NotificationCountService);
+   const hasNotification = useLiveData(
+     notificationCountService.count$.selector(count => count > 0)
+@@ -68,6 +70,12 @@ export const SidebarSwitch = ({
+         style={{
+           zIndex: 1,
+         }}
++        // ClassMap Notes: a name for screen readers
++        aria-label={
++          open
++            ? t['com.affine.sidebarSwitch.collapse']()
++            : t['com.affine.sidebarSwitch.expand']()
++        }
+         onClick={handleClickSwitch}
+       >
+         <SidebarIcon
 diff --git a/packages/frontend/core/src/modules/at-menu-config/services/index.ts b/packages/frontend/core/src/modules/at-menu-config/services/index.ts
-index 423d5d4e6..4915f4ec7 100644
+index 423d5d4..4915f4e 100644
 --- a/packages/frontend/core/src/modules/at-menu-config/services/index.ts
 +++ b/packages/frontend/core/src/modules/at-menu-config/services/index.ts
 @@ -50,6 +50,7 @@ import { NotificationService } from '../../notification';
@@ -11186,7 +11360,7 @@ index 423d5d4e6..4915f4ec7 100644
      }
  
 diff --git a/packages/frontend/core/src/modules/cloud/constant.ts b/packages/frontend/core/src/modules/cloud/constant.ts
-index 9cd736bee..5bc84702d 100644
+index 9cd736b..5bc8470 100644
 --- a/packages/frontend/core/src/modules/cloud/constant.ts
 +++ b/packages/frontend/core/src/modules/cloud/constant.ts
 @@ -4,10 +4,11 @@ import {
@@ -11224,7 +11398,7 @@ index 9cd736bee..5bc84702d 100644
    | 'stable'
    | 'beta'
 diff --git a/packages/frontend/core/src/modules/cloud/entities/server.ts b/packages/frontend/core/src/modules/cloud/entities/server.ts
-index aa6d425a3..5204a12c1 100644
+index aa6d425..5204a12 100644
 --- a/packages/frontend/core/src/modules/cloud/entities/server.ts
 +++ b/packages/frontend/core/src/modules/cloud/entities/server.ts
 @@ -8,7 +8,9 @@ import {
@@ -11248,7 +11422,7 @@ index aa6d425a3..5204a12c1 100644
          this.serverConfigStore.fetchServerConfig(this.baseUrl, signal)
        ).pipe(
 diff --git a/packages/frontend/core/src/modules/cloud/entities/session.ts b/packages/frontend/core/src/modules/cloud/entities/session.ts
-index e60e98ab6..62155f1f8 100644
+index e60e98a..62155f1 100644
 --- a/packages/frontend/core/src/modules/cloud/entities/session.ts
 +++ b/packages/frontend/core/src/modules/cloud/entities/session.ts
 @@ -14,6 +14,7 @@ import { tap } from 'rxjs';
@@ -11270,7 +11444,7 @@ index e60e98ab6..62155f1f8 100644
  
 diff --git a/packages/frontend/core/src/modules/cloud/local-only.ts b/packages/frontend/core/src/modules/cloud/local-only.ts
 new file mode 100644
-index 000000000..868bbdbd1
+index 0000000..868bbdb
 --- /dev/null
 +++ b/packages/frontend/core/src/modules/cloud/local-only.ts
 @@ -0,0 +1,38 @@
@@ -11313,7 +11487,7 @@ index 000000000..868bbdbd1
 +  }
 +}
 diff --git a/packages/frontend/core/src/modules/cloud/services/fetch.ts b/packages/frontend/core/src/modules/cloud/services/fetch.ts
-index b4cb0be09..86e30a9ed 100644
+index b4cb0be..86e30a9 100644
 --- a/packages/frontend/core/src/modules/cloud/services/fetch.ts
 +++ b/packages/frontend/core/src/modules/cloud/services/fetch.ts
 @@ -3,6 +3,7 @@ import { UserFriendlyError } from '@affine/error';
@@ -11334,7 +11508,7 @@ index b4cb0be09..86e30a9ed 100644
          new URL(input, this.serverService.server.serverMetadata.baseUrl),
          {
 diff --git a/packages/frontend/core/src/modules/feature-flag/constant.ts b/packages/frontend/core/src/modules/feature-flag/constant.ts
-index 1b03aaa42..1f41d4734 100644
+index 1b03aaa..1f41d47 100644
 --- a/packages/frontend/core/src/modules/feature-flag/constant.ts
 +++ b/packages/frontend/core/src/modules/feature-flag/constant.ts
 @@ -1,3 +1,4 @@
@@ -11355,7 +11529,7 @@ index 1b03aaa42..1f41d4734 100644
    enable_ai_network_search: {
      category: 'affine',
 diff --git a/packages/frontend/core/src/modules/i18n/entities/i18n.ts b/packages/frontend/core/src/modules/i18n/entities/i18n.ts
-index f50f59af2..45c493355 100644
+index f50f59a..45c4933 100644
 --- a/packages/frontend/core/src/modules/i18n/entities/i18n.ts
 +++ b/packages/frontend/core/src/modules/i18n/entities/i18n.ts
 @@ -10,6 +10,7 @@ import { effect, Entity, fromPromise, LiveData } from '@toeverything/infra';
@@ -11377,8 +11551,30 @@ index f50f59af2..45c493355 100644
      this.applyDocumentLanguage(language);
      this.changeLanguage(language);
    }
+diff --git a/packages/frontend/core/src/modules/open-in-app/services/index.ts b/packages/frontend/core/src/modules/open-in-app/services/index.ts
+index 0cf07fb..bdd3688 100644
+--- a/packages/frontend/core/src/modules/open-in-app/services/index.ts
++++ b/packages/frontend/core/src/modules/open-in-app/services/index.ts
+@@ -1,3 +1,4 @@
++import { LOCAL_ONLY } from '../../cloud/local-only';
+ import { LiveData, OnEvent, Service } from '@toeverything/infra';
+ 
+ import { resolveLinkToDoc } from '../../navigation';
+@@ -45,6 +46,12 @@ export class OpenInAppService extends Service {
+     if (this.initialized || !window) {
+       return;
+     }
++    // ClassMap Notes: the web app is the only app, so links always open right here
++    if (LOCAL_ONLY) {
++      this.initialized = true;
++      this.showOpenInAppPage$.next(false);
++      return;
++    }
+ 
+     this.initialized = true;
+     this.initialUrl = window.location.href;
 diff --git a/packages/frontend/core/src/modules/open-in-app/views/open-in-app-guard.tsx b/packages/frontend/core/src/modules/open-in-app/views/open-in-app-guard.tsx
-index 8116a48f0..e0d7f6639 100644
+index 8116a48..e0d7f66 100644
 --- a/packages/frontend/core/src/modules/open-in-app/views/open-in-app-guard.tsx
 +++ b/packages/frontend/core/src/modules/open-in-app/views/open-in-app-guard.tsx
 @@ -1,6 +1,7 @@
@@ -11399,8 +11595,47 @@ index 8116a48f0..e0d7f6639 100644
 +  environment.isMobile || LOCAL_ONLY
    ? Fragment
    : WebOpenInAppGuard;
+diff --git a/packages/frontend/core/src/modules/workbench/view/sidebar/sidebar-header-switcher.tsx b/packages/frontend/core/src/modules/workbench/view/sidebar/sidebar-header-switcher.tsx
+index fe15d30..32ad48a 100644
+--- a/packages/frontend/core/src/modules/workbench/view/sidebar/sidebar-header-switcher.tsx
++++ b/packages/frontend/core/src/modules/workbench/view/sidebar/sidebar-header-switcher.tsx
+@@ -1,4 +1,5 @@
+ import { RadioGroup } from '@affine/component';
++import { useI18n } from '@affine/i18n';
+ import { useLiveData, useService } from '@toeverything/infra';
+ import { useCallback } from 'react';
+ 
+@@ -12,6 +13,18 @@ export const SidebarHeaderSwitcher = () => {
+   const view = useService(ViewService).view;
+   const tabs = useLiveData(view.sidebarTabs$);
+   const activeTab = useLiveData(view.activeSidebarTab$);
++  const t = useI18n();
++  // ClassMap Notes: a name for each icon-only tab, for screen readers and as a tooltip
++  const es = /^es/.test(t.language || '');
++  const names: Record<string, string> = {
++    properties: t['com.affine.propertySidebar.property-list.section'](),
++    journal: t['com.affine.journal.app-sidebar-title'](),
++    'all-docs-journal': t['com.affine.journal.app-sidebar-title'](),
++    outline: t['com.affine.header.menu.toc'](),
++    frame: es ? 'Marcos' : 'Frames',
++    adapter: es ? 'Exportar' : 'Export',
++    comment: t['com.affine.comment.comments'](),
++  };
+ 
+   const tabItems = tabs.map(tab => ({
+     value: tab.id,
+@@ -23,6 +36,9 @@ export const SidebarHeaderSwitcher = () => {
+       />
+     ),
+     testId: `sidebar-tab-${tab.id}`,
++    attrs: names[tab.id]
++      ? { 'aria-label': names[tab.id], title: names[tab.id] }
++      : undefined,
+     style: { padding: 0, fontSize: 20, width: 24 },
+   }));
+ 
 diff --git a/packages/frontend/core/src/modules/workspace-engine/index.ts b/packages/frontend/core/src/modules/workspace-engine/index.ts
-index 8e5188b9c..93989b0ac 100644
+index 8e5188b..93989b0 100644
 --- a/packages/frontend/core/src/modules/workspace-engine/index.ts
 +++ b/packages/frontend/core/src/modules/workspace-engine/index.ts
 @@ -1,5 +1,6 @@
@@ -11437,7 +11672,7 @@ index 8e5188b9c..93989b0ac 100644
  
  /**
 diff --git a/packages/frontend/core/src/utils/first-app-data.ts b/packages/frontend/core/src/utils/first-app-data.ts
-index a875cfe9c..0c8ba05b5 100644
+index a875cfe..9051bc7 100644
 --- a/packages/frontend/core/src/utils/first-app-data.ts
 +++ b/packages/frontend/core/src/utils/first-app-data.ts
 @@ -4,8 +4,10 @@ import '../blocksuite/block-suite-editor';
@@ -11475,7 +11710,7 @@ index a875cfe9c..0c8ba05b5 100644
 +          ],
 +          [
 +            'bulleted',
-+            'Usa el botón de arriba a la izquierda para pasar al modo pizarra (Edgeless): una pizarra infinita con lápiz, formas y notas adhesivas.',
++            'Usa el botón de arriba a la izquierda para pasar a la pizarra: un espacio infinito con lápiz, formas y notas adhesivas.',
 +          ],
 +          [
 +            'bulleted',
@@ -11483,11 +11718,11 @@ index a875cfe9c..0c8ba05b5 100644
 +          ],
 +          [
 +            'bulleted',
-+            'Diarios te da una página para cada día, útil para notas de clase.',
++            'Diarios te da una página para cada día.',
 +          ],
 +          [
 +            'bulleted',
-+            'La carpeta Plantillas tiene un plan de clase, un planificador semanal, un plan para suplente y una tabla KWL. Para empezar una página con una, usa Plantilla en la barra lateral.',
++            'La carpeta Plantillas tiene un planificador semanal, un plan de clase, un plan para suplente y una tabla KWL. Para empezar una página con una, usa Plantilla en la barra lateral.',
 +          ],
 +          ['h2', 'Guarda una copia'],
 +          [
@@ -11509,7 +11744,7 @@ index a875cfe9c..0c8ba05b5 100644
 +          ['bulleted', 'Press + in the sidebar to make a new page.'],
 +          [
 +            'bulleted',
-+            'Use the button at the top left to switch to whiteboard mode (Edgeless): an infinite board with a pen, shapes and sticky notes.',
++            'Use the button at the top left to switch to the whiteboard: an infinite board with a pen, shapes and sticky notes.',
 +          ],
 +          [
 +            'bulleted',
@@ -11517,11 +11752,11 @@ index a875cfe9c..0c8ba05b5 100644
 +          ],
 +          [
 +            'bulleted',
-+            'Journals give you a page for each day, handy for lesson notes.',
++            'Journals give you a page for each day.',
 +          ],
 +          [
 +            'bulleted',
-+            'The Templates folder has a lesson plan, weekly planner, sub plan and KWL chart. To start a page from one, use Template in the sidebar.',
++            'The Templates folder has a weekly planner, lesson plan, sub plan and KWL chart. To start a page from one, use Template in the sidebar.',
 +          ],
 +          ['h2', 'Keep a copy'],
 +          [
@@ -11588,7 +11823,7 @@ index a875cfe9c..0c8ba05b5 100644
      firstAppDataPromise = undefined;
    });
 diff --git a/packages/frontend/track/src/telemetry.ts b/packages/frontend/track/src/telemetry.ts
-index 4771cf4cd..a9d10fc3e 100644
+index 4771cf4..a9d10fc 100644
 --- a/packages/frontend/track/src/telemetry.ts
 +++ b/packages/frontend/track/src/telemetry.ts
 @@ -75,8 +75,12 @@ let context: TelemetryContext = {

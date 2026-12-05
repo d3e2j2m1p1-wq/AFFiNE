@@ -67,7 +67,7 @@ html = html.replace('<meta charset="utf-8">', `<meta charset="utf-8">
 html = html
   .replace(/<title>[^<]*<\/title>/, '<title>ClassMap Notes</title>')
   .replace(/\s*<meta (?:property|name)="(?:description|twitter:[^"]*|og:[^"]*)"[^>]*>/g, '')
-  .replace(/<meta name="theme-color"[^>]*>/, '<meta name="theme-color" content="#F7EFDF">\n    <meta name="description" content="Planning notes and a class whiteboard from ClassMap. Everything stays on your device.">')
+  .replace(/<meta name="theme-color"[^>]*>/, '<meta name="theme-color" content="#F7EFDF">\n    <meta name="description" content="Notes and a whiteboard from ClassMap. Everything stays on your device.">')
   .replace(/\s*<link rel="(?:apple-touch-icon|icon|shortcut icon)"[^>]*>/g, '')
   .replace(/<link rel="manifest"[^>]*>/, `<link rel="manifest" href="${BASE}/manifest.json">
     <link rel="icon" href="${BASE}/brand/favicon-32.png" sizes="32x32">
@@ -76,7 +76,14 @@ html = html
 html = html.replace('</head>', `  <link rel="stylesheet" href="${BASE}/brand/classmap.css">
     <script src="${BASE}/notes-sw-register.js" defer></script>
   </head>`);
-if (!html.includes('classmap.css') || !html.includes('classmap-theme.js') || /<title>AFFiNE/.test(html)) {
+// a loading screen that shows straight away, while the app's files arrive (the app replaces it)
+const SPLASH = `<div id="cm-splash" role="status" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#F7EFDF;color:#3B2F22;font:600 16px/1.3 system-ui,sans-serif">
+      <img src="${BASE}/brand/icon-192.png" alt="" width="72" height="72" style="border-radius:16px">
+      <span class="cm-splash-en">Opening ClassMap Notes…</span><span class="cm-splash-es">Abriendo ClassMap Notes…</span>
+      <span class="cm-splash-bar"><i></i></span>
+    </div>`;
+html = html.replace(/(<div id="app"[^>]*>)(<\/div>)/, `$1\n    ${SPLASH}\n    $2`);
+if (!html.includes('classmap.css') || !html.includes('classmap-theme.js') || !html.includes('cm-splash') || /<title>AFFiNE/.test(html)) {
   console.error('index.html did not take the ClassMap changes; has its layout changed?'); process.exit(1);
 }
 fs.writeFileSync(htmlPath, html);
@@ -90,7 +97,7 @@ fs.cpSync(path.join(here0, 'brand'), path.join(dest, 'brand'), { recursive: true
 fs.writeFileSync(path.join(dest, 'manifest.json'), JSON.stringify({
   name: 'ClassMap Notes',
   short_name: 'Notes',
-  description: 'Planning notes and a class whiteboard from ClassMap. Everything stays on your device.',
+  description: 'Notes and a whiteboard from ClassMap. Everything stays on your device.',
   start_url: `${BASE}/?source=pwa`,
   scope: `${BASE}/`,
   display: 'standalone',

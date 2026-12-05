@@ -16,3 +16,15 @@
     /* storage blocked: the app falls back to its own setting */
   }
 })();
+
+// ClassMap Notes: the loading screen's language (ClassMap's 'cm-lang', else the browser's)
+(function () {
+  var es = false;
+  try {
+    var saved = localStorage.getItem('cm-lang');
+    es = saved ? saved === 'es' : /^es\b/i.test(navigator.language || '');
+  } catch (e) {
+    es = /^es\b/i.test(navigator.language || '');
+  }
+  document.documentElement.setAttribute('data-cm-lang', es ? 'es' : 'en');
+})();
