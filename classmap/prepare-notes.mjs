@@ -58,12 +58,19 @@ let fixed = 0;
   if (foreign.length) { console.error('index.html loads files from other sites:\n  ' + foreign.join('\n  ') + '\nBuild with PUBLIC_PATH=/notes/'); process.exit(1); }
 }
 
+// ClassMap's own skin and theme script keep their names, so each link carries a fingerprint of the
+// file: a new version is a new address, and no browser or offline copy can serve an old one
+const brandSrc = path.join(path.dirname(fileURLToPath(import.meta.url)), 'brand');
+const stamp = f => crypto.createHash('sha256').update(fs.readFileSync(path.join(brandSrc, f))).digest('hex').slice(0, 10);
+const CSS_URL = `brand/classmap.css?v=${stamp('classmap.css')}`;
+const THEME_URL = `brand/classmap-theme.js?v=${stamp('classmap-theme.js')}`;
+
 // index.html: the app's sub-path, ClassMap's name, icons, look and theme switch
 const htmlPath = path.join(dest, 'index.html');
 let html = fs.readFileSync(htmlPath, 'utf8');
 html = html.replace('<meta charset="utf-8">', `<meta charset="utf-8">
     <meta name="env:subPath" content="${BASE}/">
-    <script src="${BASE}/brand/classmap-theme.js"></script>`);
+    <script src="${BASE}/${THEME_URL}"></script>`);
 html = html
   .replace(/<title>[^<]*<\/title>/, '<title>ClassMap Notes</title>')
   .replace(/\s*<meta (?:property|name)="(?:description|twitter:[^"]*|og:[^"]*)"[^>]*>/g, '')
@@ -73,7 +80,7 @@ html = html
     <link rel="icon" href="${BASE}/brand/favicon-32.png" sizes="32x32">
     <link rel="icon" href="${BASE}/brand/icon-192.png" sizes="192x192">
     <link rel="apple-touch-icon" href="${BASE}/brand/apple-touch-icon.png">`);
-html = html.replace('</head>', `  <link rel="stylesheet" href="${BASE}/brand/classmap.css">
+html = html.replace('</head>', `  <link rel="stylesheet" href="${BASE}/${CSS_URL}">
     <script src="${BASE}/notes-sw-register.js" defer></script>
   </head>`);
 // a loading screen that shows straight away, while the app's files arrive (the app replaces it)
@@ -83,7 +90,7 @@ const SPLASH = `<div id="cm-splash" role="status" style="position:fixed;inset:0;
       <span class="cm-splash-bar"><i></i></span>
     </div>`;
 html = html.replace(/(<div id="app"[^>]*>)(<\/div>)/, `$1\n    ${SPLASH}\n    $2`);
-if (!html.includes('classmap.css') || !html.includes('classmap-theme.js') || !html.includes('cm-splash') || /<title>AFFiNE/.test(html)) {
+if (!html.includes(CSS_URL) || !html.includes(THEME_URL) || !html.includes('cm-splash') || /<title>AFFiNE/.test(html)) {
   console.error('index.html did not take the ClassMap changes; has its layout changed?'); process.exit(1);
 }
 fs.writeFileSync(htmlPath, html);
@@ -141,6 +148,11 @@ const list = [];
     list.push(rel);
   }
 })(dest);
+// the skin and theme script are saved under their fingerprinted addresses (the ones the page asks for)
+for (const [plain, stamped] of [['brand/classmap.css', CSS_URL], ['brand/classmap-theme.js', THEME_URL]]) {
+  const i = list.indexOf(plain);
+  if (i >= 0) list[i] = stamped; else list.push(stamped);
+}
 const version = crypto.createHash('sha256').update(html).digest('hex').slice(0, 12);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const sw = fs.readFileSync(path.join(here, 'notes-sw.js'), 'utf8')
@@ -150,7 +162,7 @@ fs.writeFileSync(path.join(dest, 'notes-sw.js'), sw);
 fs.writeFileSync(path.join(dest, 'notes-sw-register.js'),
   `if ('serviceWorker' in navigator) navigator.serviceWorker.register('${BASE}/notes-sw.js', { scope: '${BASE}/' }).catch(() => {});\n`);
 files += 2;
-const saved = list.reduce((n, r) => n + fs.statSync(path.join(dest, r)).size, 0);
+const saved = list.reduce((n, r) => n + fs.statSync(path.join(dest, r.split('?')[0])).size, 0);
 console.log(`Offline copy: ${list.length} files, ${(saved / 1048576).toFixed(1)} MiB (version ${version})`);
 
 console.log(`ClassMap Notes: ${files + 1} files, ${(bytes / 1048576).toFixed(1)} MiB (${fixed} files re-pointed to ${BASE}/)`);
