@@ -2516,6 +2516,452 @@ index 0000000..bcb1aff
 +    </>
 +  );
 +};
+diff --git a/packages/frontend/core/src/components/classmap/cm-bar.tsx b/packages/frontend/core/src/components/classmap/cm-bar.tsx
+new file mode 100644
+index 0000000..f647aab
+--- /dev/null
++++ b/packages/frontend/core/src/components/classmap/cm-bar.tsx
+@@ -0,0 +1,244 @@
++// ClassMap Notes: ClassMap's app bar, as in the other ClassMap apps (the ClassMap repo's
++// src/site/appbar.js), at the right of the top bar (on a phone, where the top bar is full, an
++// Apps button in the sidebar's header instead, with the language and light / dark in its menu):
++//   · the ClassMap apps (Notes marked). On the lists of docs, collections and tags there is room
++//     for the names; on a page, and on narrow screens, they fold into an "Apps" menu.
++//   · the language: a square EN / ES button (ClassMap's 'cm-lang', shared with every app).
++//     It changes the notes app's language too, then reloads so every part follows.
++//   · light / dark: ClassMap's lens (./lens.ts), through the notes app's own theme.
++// Styles: brand/classmap.css (.cm-nbar, .theme-switch).
++import { I18nService } from '@affine/core/modules/i18n';
++import { useLiveData, useService } from '@toeverything/infra';
++import { useTheme } from 'next-themes';
++import { useCallback, useEffect, useRef, useState } from 'react';
++import { createPortal } from 'react-dom';
++import { useLocation } from 'react-router-dom';
++
++import { classmapLanguage } from '../../modules/cloud/local-only';
++import { wireLens } from './lens';
++
++const APPS = [
++  { id: 'seating', href: '/app/', en: 'Seating charts', es: 'Mapas de asientos' },
++  { id: 'notes', href: '/notes/', en: 'Notes', es: 'Notas' },
++  { id: 'slides', href: '/slides/', en: 'Slides', es: 'Diapositivas' },
++  { id: 'library', href: '/library/', en: 'Library', es: 'Biblioteca' },
++  { id: 'pixel', href: '/pixel/', en: 'Pixel', es: 'Pixel' },
++] as const;
++const S = {
++  en: {
++    apps: 'ClassMap apps',
++    menu: 'Apps',
++    code: 'EN',
++    langTitle: 'Language: English · Cambiar a español',
++    home: 'ClassMap website',
++    theme: 'Light / dark — tap, or drag the lens',
++    dark: 'Dark mode',
++    other: 'Español',
++    toDark: 'Dark mode',
++    toLight: 'Light mode',
++  },
++  es: {
++    apps: 'Apps de ClassMap',
++    menu: 'Apps',
++    code: 'ES',
++    langTitle: 'Idioma: español · Switch to English',
++    home: 'Sitio de ClassMap',
++    theme: 'Claro / oscuro: toca o arrastra la lupa',
++    dark: 'Modo oscuro',
++    other: 'English',
++    toDark: 'Modo oscuro',
++    toLight: 'Modo claro',
++  },
++};
++const ICON_APPS = (
++  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
++    <path fill="currentColor" d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />
++  </svg>
++);
++
++// the lists of docs, collections and tags have room for the app names; a page doesn't
++const isList = (path: string) =>
++  /\/(all|collection|tag|trash|journals)(\/|$)/.test(path) &&
++  !/\/(collection|tag)\/[^/]+/.test(path);
++
++function Lens() {
++  const ref = useRef<HTMLButtonElement | null>(null);
++  const { resolvedTheme, setTheme } = useTheme();
++  const darkRef = useRef(resolvedTheme === 'dark');
++  darkRef.current = resolvedTheme === 'dark';
++  const lens = useRef<ReturnType<typeof wireLens> | null>(null);
++  useEffect(() => {
++    if (!ref.current) return;
++    lens.current = wireLens(
++      ref.current,
++      () => darkRef.current,
++      dark => {
++        darkRef.current = dark;
++        setTheme(dark ? 'dark' : 'light');
++      }
++    );
++    return () => lens.current?.stop();
++  }, [setTheme]);
++  useEffect(() => {
++    lens.current?.sync();
++  }, [resolvedTheme]);
++  const s = S[document.documentElement.lang === 'es' ? 'es' : 'en'];
++  return (
++    <button
++      ref={ref}
++      type="button"
++      className="theme-switch cm-nbar-lens"
++      title={s.theme}
++      aria-label={s.dark}
++    />
++  );
++}
++
++export function ClassMapBar({ place = 'top' }: { place?: 'top' | 'sidebar' }) {
++  const i18n = useService(I18nService).i18n;
++  const current = useLiveData(i18n.currentLanguage$);
++  const L: 'en' | 'es' = (current?.key ?? classmapLanguage()) === 'es' ? 'es' : 'en';
++  const s = S[L];
++  const { pathname } = useLocation();
++  const { resolvedTheme, setTheme } = useTheme();
++  const [open, setOpen] = useState<{ top: number; right: number } | null>(
++    null
++  );
++  const root = useRef<HTMLDivElement | null>(null);
++  const pop = useRef<HTMLDivElement | null>(null);
++  const menuBtn = useRef<HTMLButtonElement | null>(null);
++
++  useEffect(() => {
++    if (!open) return;
++    pop.current?.querySelector('a')?.focus();
++    const away = (e: PointerEvent) => {
++      const t = e.target as Node;
++      if (!root.current?.contains(t) && !pop.current?.contains(t))
++        setOpen(null);
++    };
++    document.addEventListener('pointerdown', away, true);
++    return () => document.removeEventListener('pointerdown', away, true);
++  }, [open]);
++
++  const switchLang = useCallback(() => {
++    const next = L === 'es' ? 'en' : 'es';
++    try {
++      localStorage.setItem('cm-lang', next);
++    } catch {
++      // private mode: the notes app still changes
++    }
++    // when the notes app has its new words, reload so ClassMap's own parts follow too
++    const done = () => location.reload();
++    i18n.i18next.on('languageChanged', done);
++    setTimeout(done, 1500);
++    i18n.changeLanguage(next);
++  }, [L, i18n]);
++
++  const links = APPS.map(a => (
++    <a
++      key={a.id}
++      href={a.href}
++      data-app={a.id}
++      aria-current={a.id === 'notes' ? 'page' : undefined}
++    >
++      {a[L]}
++    </a>
++  ));
++
++  return (
++    <div
++      ref={root}
++      className="cm-nbar"
++      data-wide={place === 'top' && isList(pathname) ? 'true' : 'false'}
++      data-place={place}
++      data-testid={place === 'top' ? 'classmap-bar' : 'classmap-bar-sidebar'}
++    >
++      <nav className="cm-nbar-apps" aria-label={s.apps}>
++        {links}
++      </nav>
++      <div className="cm-nbar-menu">
++        <button
++          type="button"
++          className="cm-nbar-btn cm-nbar-menu-btn"
++          aria-haspopup="true"
++          aria-expanded={!!open}
++          aria-label={s.apps}
++          title={s.apps}
++          ref={menuBtn}
++          onClick={() => {
++            if (open) return setOpen(null);
++            const r = menuBtn.current?.getBoundingClientRect();
++            if (r)
++              setOpen({ top: r.bottom + 8, right: window.innerWidth - r.right });
++          }}
++        >
++          {ICON_APPS}
++        </button>
++        {/* the top bar clips what overflows it, so the menu opens on the page itself */}
++        {open ? createPortal(
++          <div
++            ref={pop}
++            className="cm-nbar-pop"
++            role="menu"
++            style={{ top: open.top, right: open.right }}
++            onKeyDown={e => {
++              if (e.key === 'Escape') {
++                setOpen(null);
++                menuBtn.current?.focus();
++              }
++            }}
++          >
++            {APPS.map(a => (
++              <a
++                key={a.id}
++                role="menuitem"
++                href={a.href}
++                data-app={a.id}
++                aria-current={a.id === 'notes' ? 'page' : undefined}
++              >
++                {a[L]}
++              </a>
++            ))}
++            {/* phones: the language and light / dark live in this menu, to leave room */}
++            <button
++              type="button"
++              role="menuitem"
++              className="cm-nbar-pop-phone"
++              data-testid="cm-nbar-pop-lang"
++              lang={L === 'es' ? 'en' : 'es'}
++              onClick={switchLang}
++            >
++              {s.other}
++            </button>
++            <button
++              type="button"
++              role="menuitem"
++              className="cm-nbar-pop-phone"
++              data-testid="cm-nbar-pop-theme"
++              onClick={() => {
++                setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
++                setOpen(null);
++              }}
++            >
++              {resolvedTheme === 'dark' ? s.toLight : s.toDark}
++            </button>
++            <a role="menuitem" className="cm-nbar-home" href="/">
++              {s.home}
++            </a>
++          </div>,
++          document.body
++        ) : null}
++      </div>
++      <button
++        type="button"
++        className="cm-nbar-btn cm-nbar-lang"
++        title={s.langTitle}
++        aria-label={s.langTitle}
++        onClick={switchLang}
++      >
++        {s.code}
++      </button>
++      <Lens />
++    </div>
++  );
++}
+diff --git a/packages/frontend/core/src/components/classmap/lens.ts b/packages/frontend/core/src/components/classmap/lens.ts
+new file mode 100644
+index 0000000..fe960f9
+--- /dev/null
++++ b/packages/frontend/core/src/components/classmap/lens.ts
+@@ -0,0 +1,190 @@
++// ClassMap Notes: ClassMap's light / dark switch, the little scene in a window (a copy of the
++// seating chart's src/ui/themeSwitch.js). A glass lens slides across; the sky goes day → sunset →
++// night, the sun sets, the moon rises, the schoolhouse windows light up and the wren goes to
++// sleep. Tap to switch, or drag the lens. Here the colours change through the notes app's own
++// theme (next-themes); brand/classmap-theme.js copies the choice to ClassMap's 'classmap_theme'.
++// Styles: brand/classmap.css (.theme-switch). Pictures: brand/art.
++const ART = '/notes/brand/art/';
++const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
++const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
++const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
++
++// window openings of the schoolhouse picture (% of the image), lit at night
++const OPENINGS = [
++  [24.6, 58.6, 4.0, 11],
++  [33.2, 59.6, 4.2, 11.2],
++  [42.3, 60.5, 4.1, 11.6],
++  [62.4, 58.8, 7.7, 23.6],
++  [55.5, 13.2, 3, 7.2],
++  [61.5, 12.8, 5, 7],
++];
++
++function sceneHTML() {
++  const stars = [
++    [8, 14],
++    [18, 30],
++    [27, 9],
++    [38, 22],
++    [52, 8],
++    [61, 27],
++    [70, 12],
++    [80, 24],
++    [90, 9],
++    [44, 36],
++  ]
++    .map(
++      ([x, y], i) =>
++        `<i class="ts-star" style="left:${x}%;top:${y}%;animation-delay:${(i % 5) * 0.4}s"></i>`
++    )
++    .join('');
++  const lights = OPENINGS.map(
++    ([x, y, w, h]) =>
++      `<i style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"></i>`
++  ).join('');
++  return `
++    <div class="ts-sky"></div>
++    ${stars}
++    <i class="ts-sun"></i><i class="ts-moon"></i>
++    <i class="ts-hill"></i>
++    <div class="ts-lake"><i class="ts-glint"></i><i class="ts-ripple r1"></i><i class="ts-ripple r2"></i></div>
++    <div class="ts-school"><div class="ts-lights">${lights}</div><img src="${ART}scene-school.webp" alt="" draggable="false"></div>
++    <img class="ts-bridge ts-art" src="${ART}scene-bridge.webp" alt="" draggable="false">
++    <img class="ts-tree ts-art" src="${ART}scene-sakura.webp" alt="" draggable="false">
++    <img class="ts-wren ts-art" src="${ART}wren.webp" alt="" draggable="false">
++    <img class="ts-wren-nap ts-art" src="${ART}wren-nap.webp" alt="" draggable="false">
++    <i class="ts-petal p1"></i><i class="ts-petal p2"></i><i class="ts-petal p3"></i>`;
++}
++
++// Wire one switch. isDark says which theme is on; setDark changes it.
++// Returns a function that moves the lens when the theme changed somewhere else, and one to stop.
++export function wireLens(
++  el: HTMLElement,
++  isDark: () => boolean,
++  setDark: (dark: boolean) => void
++) {
++  let t = isDark() ? 1 : 0;
++  let anim = 0;
++  let busy = false; // sliding: the theme flips halfway, and that must not stop the slide
++  el.innerHTML = `<span class="ts-window">${sceneHTML()}</span>
++    <span class="ts-lens"><span class="ts-mag">${sceneHTML()}</span><i class="ts-shine"></i></span>`;
++  el.setAttribute('role', 'switch');
++
++  const paint = () => {
++    const a = clamp(t * 2),
++      b = clamp(t * 2 - 1);
++    const W = el.clientWidth,
++      H = el.clientHeight,
++      D = H - 8;
++    const kx = 4 + t * (W - D - 8);
++    el.style.setProperty('--t', t.toFixed(4));
++    el.style.setProperty('--a', a.toFixed(4));
++    el.style.setProperty('--b', b.toFixed(4));
++    el.style.setProperty('--kx', kx + 'px');
++    el.style.setProperty('--W', W + 'px');
++    el.style.setProperty('--H', H + 'px');
++    el.style.setProperty('--D', D + 'px');
++    el.setAttribute('aria-checked', String(t > 0.5));
++  };
++  const apply = (dark: boolean) => {
++    if (dark !== isDark()) setDark(dark);
++  };
++  const setT = (next: number) => {
++    const before = t;
++    t = next;
++    paint();
++    if (before < 0.5 !== t < 0.5) apply(t > 0.5);
++  };
++  const slideTo = (target: number) => {
++    cancelAnimationFrame(anim);
++    if (reduce()) {
++      t = target;
++      paint();
++      apply(target === 1);
++      return;
++    }
++    const start = t,
++      dist = Math.abs(target - start);
++    if (!dist) {
++      apply(target === 1);
++      return;
++    }
++    const dur = 900 * dist,
++      t0 = performance.now();
++    const step = (now: number) => {
++      const k = clamp((now - t0) / dur);
++      setT(start + (target - start) * ease(k));
++      if (k < 1) anim = requestAnimationFrame(step);
++      else {
++        busy = false;
++        apply(target === 1);
++      }
++    };
++    busy = true;
++    anim = requestAnimationFrame(step);
++  };
++
++  let drag: { x: number; t: number; moved: boolean } | null = null;
++  const down = (e: PointerEvent) => {
++    if (e.button !== 0) return;
++    cancelAnimationFrame(anim);
++    busy = false;
++    drag = { x: e.clientX, t, moved: false };
++    el.setPointerCapture(e.pointerId);
++  };
++  const move = (e: PointerEvent) => {
++    if (!drag) return;
++    const dx = e.clientX - drag.x;
++    if (Math.abs(dx) > 4) drag.moved = true;
++    if (!drag.moved) return;
++    const span = el.clientWidth - el.clientHeight;
++    setT(clamp(drag.t + dx / span));
++  };
++  const end = () => {
++    if (!drag) return;
++    const moved = drag.moved;
++    drag = null;
++    if (moved) slideTo(t > 0.5 ? 1 : 0);
++    else slideTo(isDark() ? 0 : 1);
++  };
++  const key = (e: KeyboardEvent) => {
++    if (e.key === 'Enter' || e.key === ' ') {
++      e.preventDefault();
++      slideTo(isDark() ? 0 : 1);
++    }
++    if (e.key === 'ArrowRight') {
++      e.preventDefault();
++      slideTo(1);
++    }
++    if (e.key === 'ArrowLeft') {
++      e.preventDefault();
++      slideTo(0);
++    }
++  };
++  el.addEventListener('pointerdown', down);
++  el.addEventListener('pointermove', move);
++  el.addEventListener('pointerup', end);
++  el.addEventListener('pointercancel', end);
++  el.addEventListener('keydown', key);
++  const ro = new ResizeObserver(paint);
++  ro.observe(el);
++  paint();
++
++  return {
++    // the theme changed somewhere else (Settings → Appearance): move the lens to match
++    sync() {
++      if (drag || busy) return;
++      cancelAnimationFrame(anim);
++      t = isDark() ? 1 : 0;
++      paint();
++    },
++    stop() {
++      cancelAnimationFrame(anim);
++      ro.disconnect();
++      el.removeEventListener('pointerdown', down);
++      el.removeEventListener('pointermove', move);
++      el.removeEventListener('pointerup', end);
++      el.removeEventListener('pointercancel', end);
++      el.removeEventListener('keydown', key);
++    },
++  };
++}
 diff --git a/packages/frontend/core/src/components/classmap/lesson-ui.tsx b/packages/frontend/core/src/components/classmap/lesson-ui.tsx
 new file mode 100644
 index 0000000..6a6aed5
@@ -11273,17 +11719,18 @@ index 233440a..49202b6 100644
    const resizing = useLiveData(appSidebarService.resizing$);
  
 diff --git a/packages/frontend/core/src/modules/app-sidebar/views/sidebar-header/index.tsx b/packages/frontend/core/src/modules/app-sidebar/views/sidebar-header/index.tsx
-index 0e873df..e1667c5 100644
+index 0e873df..d3a13e8 100644
 --- a/packages/frontend/core/src/modules/app-sidebar/views/sidebar-header/index.tsx
 +++ b/packages/frontend/core/src/modules/app-sidebar/views/sidebar-header/index.tsx
-@@ -1,5 +1,6 @@
+@@ -1,5 +1,7 @@
  import { useLiveData, useService } from '@toeverything/infra';
  
++import { ClassMapBar } from '../../../../components/classmap/cm-bar';
 +import { LOCAL_ONLY } from '../../../cloud/local-only';
  import { AppSidebarService } from '../../services/app-sidebar';
  import { navHeaderStyle } from '../index.css';
  import { SidebarSwitch } from './sidebar-switch';
-@@ -11,6 +12,15 @@ export const SidebarHeader = () => {
+@@ -11,6 +13,17 @@ export const SidebarHeader = () => {
    return (
      <div className={navHeaderStyle} data-open={open}>
        <SidebarSwitch show={open} />
@@ -11296,6 +11743,8 @@ index 0e873df..e1667c5 100644
 +          <span className="cm-brand-app">Notes</span>
 +        </a>
 +      ) : null}
++      {/* ClassMap Notes: on a phone, the ClassMap apps, language and light / dark are here */}
++      {LOCAL_ONLY && open ? <ClassMapBar place="sidebar" /> : null}
      </div>
    );
  };
@@ -11529,7 +11978,7 @@ index 1b03aaa..1f41d47 100644
    enable_ai_network_search: {
      category: 'affine',
 diff --git a/packages/frontend/core/src/modules/i18n/entities/i18n.ts b/packages/frontend/core/src/modules/i18n/entities/i18n.ts
-index f50f59a..45c4933 100644
+index f50f59a..6254cb6 100644
 --- a/packages/frontend/core/src/modules/i18n/entities/i18n.ts
 +++ b/packages/frontend/core/src/modules/i18n/entities/i18n.ts
 @@ -10,6 +10,7 @@ import { effect, Entity, fromPromise, LiveData } from '@toeverything/infra';
@@ -11540,14 +11989,36 @@ index f50f59a..45c4933 100644
  
  export type LanguageInfo = {
    key: Language;
-@@ -62,7 +63,9 @@ export class I18n extends Entity {
+@@ -58,11 +59,31 @@ export class I18n extends Entity {
+     this.i18n.on('languageChanged', (language: Language) => {
+       this.applyDocumentLanguage(language);
+       this.cache.set('i18n_lng', language);
++      // ClassMap Notes: one language for all of ClassMap ('cm-lang'), whichever app sets it
++      if (LOCAL_ONLY && (language === 'en' || language === 'es')) {
++        try {
++          localStorage.setItem('cm-lang', language);
++        } catch {
++          // storage blocked
++        }
++      }
+     });
    }
  
    init() {
 -    const language = this.currentLanguageKey$.value ?? 'en';
++    // ClassMap Notes: ClassMap's language ('cm-lang') wins when it's set, so switching it in
++    // any ClassMap app switches Notes too (unless another language was picked in Settings)
++    let cm: string | null = null;
++    try {
++      cm = LOCAL_ONLY ? localStorage.getItem('cm-lang') : null;
++    } catch {
++      // storage blocked
++    }
++    const cached = this.currentLanguageKey$.value;
 +    const language =
-+      this.currentLanguageKey$.value ??
-+      (LOCAL_ONLY ? classmapLanguage() : 'en');
++      cm && (!cached || cached === 'en' || cached === 'es')
++        ? classmapLanguage()
++        : (cached ?? (LOCAL_ONLY ? classmapLanguage() : 'en'));
      this.applyDocumentLanguage(language);
      this.changeLanguage(language);
    }
@@ -11595,6 +12066,29 @@ index 8116a48..e0d7f66 100644
 +  environment.isMobile || LOCAL_ONLY
    ? Fragment
    : WebOpenInAppGuard;
+diff --git a/packages/frontend/core/src/modules/workbench/view/route-container.tsx b/packages/frontend/core/src/modules/workbench/view/route-container.tsx
+index bf29f2a..e073f17 100644
+--- a/packages/frontend/core/src/modules/workbench/view/route-container.tsx
++++ b/packages/frontend/core/src/modules/workbench/view/route-container.tsx
+@@ -5,7 +5,9 @@ import { useLiveData, useService } from '@toeverything/infra';
+ import { Suspense, useCallback } from 'react';
+ import { Outlet } from 'react-router-dom';
+ 
++import { ClassMapBar } from '../../../components/classmap/cm-bar';
+ import { AppSidebarService } from '../../app-sidebar';
++import { LOCAL_ONLY } from '../../cloud/local-only';
+ import { SidebarSwitch } from '../../app-sidebar/views/sidebar-header';
+ import { ViewService } from '../services/view';
+ import { WorkbenchService } from '../services/workbench';
+@@ -71,6 +73,8 @@ export const RouteContainer = () => {
+           viewId={view.id}
+           className={styles.viewHeaderContainer}
+         />
++        {/* ClassMap Notes: the ClassMap apps, the language and light / dark, as in the other apps */}
++        {LOCAL_ONLY && viewPosition.isLast ? <ClassMapBar /> : null}
+         {!BUILD_CONFIG.isElectron && viewPosition.isLast && (
+           <ToggleButton
+             show={!sidebarOpen}
 diff --git a/packages/frontend/core/src/modules/workbench/view/sidebar/sidebar-header-switcher.tsx b/packages/frontend/core/src/modules/workbench/view/sidebar/sidebar-header-switcher.tsx
 index fe15d30..32ad48a 100644
 --- a/packages/frontend/core/src/modules/workbench/view/sidebar/sidebar-header-switcher.tsx
