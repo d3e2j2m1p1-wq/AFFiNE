@@ -582,10 +582,10 @@ index 0000000..a58576f
 +}
 diff --git a/packages/frontend/core/src/components/classmap/board-ops.ts b/packages/frontend/core/src/components/classmap/board-ops.ts
 new file mode 100644
-index 0000000..3a6e289
+index 0000000..107bf42
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/board-ops.ts
-@@ -0,0 +1,447 @@
+@@ -0,0 +1,475 @@
 +// ClassMap Notes: CLASS TOOLS on the whiteboard — the parts that change the board.
 +// Everything here goes through the whiteboard's own editing helpers, so each action is one step of
 +// Undo (Ctrl/Cmd+Z), syncs to a live board like any other change, and works the same with a mouse,
@@ -860,6 +860,34 @@ index 0000000..3a6e289
 +  return ids;
 +}
 +
++// ── A note of text on the board (From ClassMap: a book, an outline), in free space near `at` ──
++export function addTextNote(
++  std: any,
++  blocks: { flavour: string; blockProps: Record<string, unknown> }[],
++  at: [number, number]
++) {
++  const w = 480;
++  const h = 96 + blocks.length * 30;
++  const [x, y] = freeSpot(std, w, h, at);
++  const crud = crudOf(std);
++  const id = step(std, () => {
++    const id = crud.addBlock(
++      'affine:note',
++      {
++        xywh: `[${Math.round(x)},${Math.round(y)},${w},${h}]`,
++        background: (DefaultTheme.NoteBackgroundColorMap as any).White,
++        displayMode: NoteDisplayMode.EdgelessOnly,
++        edgeless: { style: { borderRadius: 8, borderSize: 0, borderStyle: StrokeStyle.None, shadowType: NoteShadow.Sticker }, collapse: false },
++      },
++      std.store.root?.id
++    );
++    std.store.addBlocks(blocks, id);
++    return id as string;
++  });
++  showArea(std, x, y, w, h);
++  return id;
++}
++
 +// ── Groups on the board: a frame per group, a sticky note per name ──
 +const GROUP_COLORS: StickyColor[] = ['Yellow', 'Blue', 'Green', 'Purple', 'Orange', 'Magenta', 'Red'];
 +export function addGroups(std: any, groups: string[][], title: (n: number) => string, at: [number, number]) {
@@ -1035,10 +1063,10 @@ index 0000000..3a6e289
 +};
 diff --git a/packages/frontend/core/src/components/classmap/board-tools.tsx b/packages/frontend/core/src/components/classmap/board-tools.tsx
 new file mode 100644
-index 0000000..85a5c44
+index 0000000..be26dbf
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/board-tools.tsx
-@@ -0,0 +1,1136 @@
+@@ -0,0 +1,1131 @@
 +// ClassMap Notes: CLASS TOOLS on the whiteboard. A small panel on the right of any whiteboard:
 +//  • Sticky note (pick a color, tap the board) · Stamps (tap to stamp; stays on until you stop) ·
 +//    Emotes (tap to send one: it floats up and fades, on every screen of a live board) ·
@@ -1077,6 +1105,7 @@ index 0000000..85a5c44
 +import { type Emote, EMOTES, formatLeft, readTimer, sendEmote, timer, timerLeft, watchEmotes, watchTimer } from './board-live';
 +import { chimeSettings, playChime, saveChimeSettings, SOUNDS, stopChime, unlockAudio } from './chime';
 +import { absentToday, type ClassInfo, loadClasses, shortNames } from './classes';
++import { countPeople, listLabel, noLists } from './words';   // the teacher's own words (Make it yours)
 +import { framesOf, newSpotId, type Spot } from './lesson';
 +import { frameAt, Play, SpotEditor, SpotsOverlay, tl, Watch } from './lesson-ui';
 +import { castVote, liveState, savedName, watchLive } from './live-session';
@@ -1113,9 +1142,7 @@ index 0000000..85a5c44
 +      timeUp: '¡Tiempo!',
 +      sound: 'Sonido',
 +      soundOff: 'Sin sonido',
-+      noClasses: 'Todavía no hay planos de asientos en este dispositivo. Crea uno en ClassMap.',
 +      openClassMap: 'Abrir ClassMap',
-+      klass: 'Plano de asientos',
 +      noRepeat: 'No repetir nombres',
 +      pick: 'Elegir',
 +      pickAgain: 'Elegir otro',
@@ -1127,7 +1154,6 @@ index 0000000..85a5c44
 +      shuffle: 'Mezclar otra vez',
 +      putOnBoard: 'Poner en la pizarra',
 +      group: (n: number) => `Grupo ${n}`,
-+      people: (n: number) => `${n} ${n === 1 ? 'persona' : 'personas'}`,
 +      voteHint: (left: number) => `Votación: toca notas adhesivas para poner tus puntos (te quedan ${left}). Tócala otra vez para quitarlo.`,
 +      noDots: 'Ya usaste todos tus puntos. Toca una nota con punto para quitarlo.',
 +    }
@@ -1161,9 +1187,7 @@ index 0000000..85a5c44
 +      timeUp: "Time's up!",
 +      sound: 'Sound',
 +      soundOff: 'No sound',
-+      noClasses: 'There are no seating charts on this device yet. Make one in ClassMap.',
 +      openClassMap: 'Open ClassMap',
-+      klass: 'Seating chart',
 +      noRepeat: "Don't repeat names",
 +      pick: 'Pick',
 +      pickAgain: 'Pick another',
@@ -1175,7 +1199,6 @@ index 0000000..85a5c44
 +      shuffle: 'Shuffle again',
 +      putOnBoard: 'Put on the board',
 +      group: (n: number) => `Group ${n}`,
-+      people: (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`,
 +      voteHint: (left: number) => `Dot vote: tap sticky notes to put your dots (${left} left). Tap one again to take it back.`,
 +      noDots: "You've used all your dots. Tap a note with your dot to take it back.",
 +    };
@@ -1993,7 +2016,7 @@ index 0000000..85a5c44
 +}
 +const NoClasses = () => (
 +  <>
-+    <p style={{ margin: 0 }}>{t.noClasses}</p>
++    <p style={{ margin: 0 }}>{noLists()}</p>
 +    <a href="/" target="_blank" rel="noreferrer">
 +      {t.openClassMap}
 +    </a>
@@ -2001,11 +2024,11 @@ index 0000000..85a5c44
 +);
 +const ClassSelect = ({ classes, value, onChange }: { classes: ClassInfo[]; value: string; onChange: (id: string) => void }) => (
 +  <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-+    {t.klass}
++    {listLabel()}
 +    <select value={value} onChange={e => onChange(e.target.value)} style={{ ...field, flex: 1 }} data-testid="cm-class-select">
 +      {classes.map(c => (
 +        <option key={c.id} value={c.id}>
-+          {c.name} · {t.people(c.students.length)}
++          {c.name} · {countPeople(c.students.length)}
 +        </option>
 +      ))}
 +    </select>
@@ -2175,6 +2198,393 @@ index 0000000..85a5c44
 +    </Modal>
 +  );
 +};
+diff --git a/packages/frontend/core/src/components/classmap/catalog.ts b/packages/frontend/core/src/components/classmap/catalog.ts
+new file mode 100644
+index 0000000..6bab4fb
+--- /dev/null
++++ b/packages/frontend/core/src/components/classmap/catalog.ts
+@@ -0,0 +1,381 @@
++// ClassMap Notes and the shared catalog (src/site/catalog.js in the ClassMap repo): how Notes
++// takes part in moving work between the ClassMap apps. Everything stays in this browser.
++//  • A readable copy of each page (title, headings, text, lists, tables), kept in IndexedDB
++//    'classmap-notes-index' and refreshed as pages change, so the other apps can list Notes pages
++//    in From ClassMap… (as slides in Slides, or a list of names). Pictures stay in the notebook.
++//  • Recent: an opened page goes on ClassMap's list of what was opened lately ('cm-recent').
++//  • From ClassMap (grab-button.tsx): what was picked goes into the page where you are, or onto the
++//    whiteboard in free space.
++//  • Send to Notes from another app: …/notes/#cm-take, and what it left becomes a new page.
++import { addImages } from '@blocksuite/affine/blocks/image';
++import { NoteDisplayMode } from '@blocksuite/affine/model';
++import { Text } from '@blocksuite/affine/store';
++
++import { classmapLanguage } from '../../modules/cloud/local-only';
++import { DocsService } from '../../modules/doc';
++import type { Workspace } from '../../modules/workspace';
++import { addStickyGrid, addTextNote, boardCenter, boardStd } from './board-ops';
++
++// ── the readable copy ──
++export type Item = {
++  kind: 'h1' | 'h2' | 'h3' | 'p' | 'li' | 'table';
++  text?: string;
++  level?: number;
++  ordered?: boolean;
++  rows?: string[][];
++};
++type IndexEntry = {
++  key: string;
++  ws: string;
++  page: string;
++  notebook: string;
++  title: string;
++  updatedAt: number;
++  seen: number;
++  items: Item[];
++  pictures: number;
++};
++const MAX_ITEMS = 2000;
++const cut = (s: string) => s.slice(0, 2000);
++
++function indexDB(): Promise<IDBDatabase> {
++  return new Promise((resolve, reject) => {
++    const r = indexedDB.open('classmap-notes-index', 1);
++    r.onupgradeneeded = () => r.result.createObjectStore('pages', { keyPath: 'key' });
++    r.onsuccess = () => resolve(r.result);
++    r.onerror = () => reject(r.error);
++  });
++}
++async function withStore<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
++  const db = await indexDB();
++  try {
++    return await new Promise<T | undefined>((resolve, reject) => {
++      const tx = db.transaction('pages', mode);
++      const req = fn(tx.objectStore('pages'));
++      let out: T | undefined;
++      if (req) req.onsuccess = () => (out = req.result);
++      tx.oncomplete = () => resolve(out);
++      tx.onerror = tx.onabort = () => reject(tx.error);
++    });
++  } finally {
++    db.close();
++  }
++}
++
++const textOf = (t: any) => {
++  try {
++    return String(t?.toString?.() ?? '');
++  } catch {
++    return '';
++  }
++};
++/** A page's words as the same items ClassMap Slides makes from pasted text. */
++export function itemsOf(store: any): { items: Item[]; pictures: number } {
++  const items: Item[] = [];
++  let pictures = 0;
++  const walk = (m: any, depth: number) => {
++    if (!m || items.length >= MAX_ITEMS) return;
++    const p = m.props ?? {};
++    switch (m.flavour) {
++      case 'affine:paragraph': {
++        const type = p.type || 'text', t = textOf(p.text);
++        if (/^h[1-6]$/.test(type)) items.push({ kind: type === 'h1' ? 'h1' : type === 'h2' ? 'h2' : 'h3', text: cut(t) });
++        else if (t.trim()) items.push({ kind: 'p', text: cut(t) });
++        break;
++      }
++      case 'affine:list': {
++        const t = textOf(p.text), box = p.type === 'todo' ? (p.checked ? '☑ ' : '☐ ') : '';
++        if (t.trim()) items.push({ kind: 'li', level: Math.min(4, depth), ordered: p.type === 'numbered', text: cut(box + t) });
++        for (const c of m.children ?? []) walk(c, depth + 1);
++        return;
++      }
++      case 'affine:code': {
++        const t = textOf(p.text);
++        if (t.trim()) items.push({ kind: 'p', text: cut(t) });
++        break;
++      }
++      case 'affine:image':
++        pictures++;
++        break;
++      case 'affine:table': {
++        const byOrder = (a: any, b: any) => (a.order > b.order ? 1 : -1);
++        const rows = Object.values(p.rows ?? {}).sort(byOrder) as any[];
++        const cols = Object.values(p.columns ?? {}).sort(byOrder) as any[];
++        const cells = p.cells ?? {};
++        const grid = rows.map(r => cols.map(c => cut(textOf(cells[`${r.rowId}:${c.columnId}`]?.text).trim())));
++        if (grid.some(r => r.some(Boolean))) items.push({ kind: 'table', rows: grid });
++        break;
++      }
++      case 'affine:surface':
++        return;
++    }
++    for (const c of m.children ?? []) walk(c, depth);
++  };
++  walk(store.root, 0);
++  return { items, pictures };
++}
++
++const metaOf = (workspace: Workspace, page: string) => workspace.docCollection.meta.docMetas.find(m => m.id === page);
++// Pages edited since the last sweep (the sweep does them even if their time didn't change)
++const dirty = new Set<string>();
++export const markDirty = (page: string) => void dirty.add(page);
++
++/** The open page, from its own editor (never loads anything, so a page being closed or deleted is left alone). */
++export async function indexOpenPage(workspace: Workspace, page: string, notebook: string) {
++  const std = (document.querySelector('affine-page-root') as any)?.std ?? (document.querySelector('affine-edgeless-root') as any)?.std;
++  const store = std?.store;
++  const meta = metaOf(workspace, page);
++  if (!store || store.id !== page || !meta || meta.trash) {
++    dirty.add(page);
++    return;
++  }
++  const { items, pictures } = itemsOf(store);
++  const entry: IndexEntry = {
++    key: `${workspace.id}/${page}`, ws: workspace.id, page, notebook, title: meta.title || textOf(store.root?.props?.title),
++    updatedAt: Date.now(), seen: meta.updatedDate || meta.createDate || 0, items, pictures,
++  };
++  await withStore('readwrite', s => void s.put(entry));
++  dirty.delete(page);
++}
++/** Writes the readable copy of one page (it's loaded first if it isn't open). */
++export async function indexPage(workspace: Workspace, page: string, notebook: string) {
++  const meta = metaOf(workspace, page);
++  const key = `${workspace.id}/${page}`;
++  if (!meta || meta.trash) {
++    await withStore('readwrite', s => void s.delete(key));
++    return;
++  }
++  const doc = workspace.docCollection.getDoc(page);
++  if (!doc) return;
++  const store = doc.getStore();
++  if (!store.loaded) store.load();
++  await workspace.engine.doc.waitForDocLoaded(page);
++  const { items, pictures } = itemsOf(store);
++  const entry: IndexEntry = {
++    key, ws: workspace.id, page, notebook, title: meta.title || textOf(store.root?.props?.title),
++    updatedAt: Date.now(), seen: meta.updatedDate || meta.createDate || 0, items, pictures,
++  };
++  await withStore('readwrite', s => void s.put(entry));
++}
++/** Brings every page of this notebook up to date: new or changed pages, and pages gone or in the bin. */
++export async function sweepIndex(workspace: Workspace, notebook: string) {
++  const have = new Map<string, IndexEntry>();
++  ((await withStore<IndexEntry[]>('readonly', s => s.getAll())) ?? []).filter(e => e.ws === workspace.id).forEach(e => have.set(e.page, e));
++  const metas = workspace.docCollection.meta.docMetas;
++  for (const m of metas) {
++    const old = have.get(m.id);
++    have.delete(m.id);
++    if (m.trash) {
++      if (old) await withStore('readwrite', s => void s.delete(old.key));
++      continue;
++    }
++    const at = m.updatedDate || m.createDate || 0;
++    if (old && !dirty.has(m.id) && old.seen >= at && old.notebook === notebook && old.title === (m.title || old.title)) continue;
++    // still there and not in the bin, just before it's read (a live board's guest copy can go at any moment)
++    const now = metaOf(workspace, m.id);
++    if (!now || now.trash) continue;
++    await indexPage(workspace, m.id, notebook).catch(() => {});
++    dirty.delete(m.id);
++    await new Promise(r => setTimeout(r, 30)); // a breath between pages
++  }
++  for (const gone of have.values()) await withStore('readwrite', s => void s.delete(gone.key));
++}
++
++// ── Recent (the same list and shape as ClassMap's app bar) ──
++export function noteRecent(workspaceId: string, page: string, title: string) {
++  try {
++    const list = JSON.parse(localStorage.getItem('cm-recent') || '[]');
++    const id = `${workspaceId}/${page}`;
++    const rest = (Array.isArray(list) ? list : []).filter((r: any) => !(r.app === 'notes' && r.id === id));
++    localStorage.setItem('cm-recent', JSON.stringify([{ app: 'notes', kind: 'page', id, title: String(title || '').slice(0, 120), at: Date.now() }, ...rest].slice(0, 12)));
++  } catch {
++    // storage blocked
++  }
++}
++
++// ── What another app sent (catalog.js putParcel, key 'parcel:notes') ──
++export type Parcel = {
++  type: 'picture' | 'names' | 'book' | 'outline';
++  as?: string;
++  title?: string;
++  blob?: Blob;
++  alt?: string;
++  pixel?: boolean;
++  names?: string[];
++  subtitle?: string;
++  authors?: string[];
++  level?: string;
++  year?: string | number;
++  pages?: string | number;
++  cover?: Blob | null;
++  items?: Item[];
++};
++export async function takeParcel(wait = 30000): Promise<Parcel | null> {
++  const db = await new Promise<IDBDatabase>((resolve, reject) => {
++    const r = indexedDB.open('classmap-handoff', 1);
++    r.onupgradeneeded = () => r.result.createObjectStore('items');
++    r.onsuccess = () => resolve(r.result);
++    r.onerror = () => reject(r.error);
++  });
++  const get = () => new Promise<any>(res => {
++    const q = db.transaction('items').objectStore('items').get('parcel:notes');
++    q.onsuccess = () => res(q.result);
++    q.onerror = () => res(null);
++  });
++  let v: any = null;
++  for (const t0 = Date.now(); !v && Date.now() - t0 <= wait; ) {
++    v = await get();
++    if (v && Date.now() - (v.at || 0) > 10 * 60000) v = null;
++    if (!v) await new Promise(r => setTimeout(r, 200));
++  }
++  if (v) await new Promise(res => {
++    const tx = db.transaction('items', 'readwrite');
++    tx.objectStore('items').delete('parcel:notes');
++    tx.oncomplete = tx.onerror = () => res(null);
++  });
++  db.close();
++  return v || null;
++}
++/** …/notes/#cm-take was opened (remembered early, in local-only.ts) */
++export function takeWanted() {
++  try {
++    const at = Number(sessionStorage.getItem('cm-notes-take') || 0);
++    sessionStorage.removeItem('cm-notes-take');
++    return Date.now() - at < 2 * 60000;
++  } catch {
++    return false;
++  }
++}
++
++// ── Turning a parcel into blocks ──
++const ES = classmapLanguage() === 'es';
++const W = ES
++  ? { by: (s: string) => `de ${s}`, level: 'Nivel', pages: 'Páginas', year: 'Publicado', cover: (s: string) => `La portada de ${s}` }
++  : { by: (s: string) => `by ${s}`, level: 'Level', pages: 'Pages', year: 'Published', cover: (s: string) => `The cover of ${s}` };
++
++type Block = { flavour: string; blockProps: Record<string, unknown> };
++const para = (type: string, text: string): Block => ({ flavour: 'affine:paragraph', blockProps: { type, text: new Text(text) } });
++const list = (type: 'bulleted' | 'numbered' | 'todo', text: string, checked = false): Block => ({ flavour: 'affine:list', blockProps: { type, text: new Text(text), checked } });
++
++async function imageProps(store: any, blob: Blob, alt = '') {
++  const sourceId = await store.blobSync.set(blob);
++  let width = 0, height = 0;
++  try {
++    const b = await createImageBitmap(blob);
++    width = b.width;
++    height = b.height;
++    b.close();
++  } catch {
++    // its size comes when it's shown
++  }
++  return { sourceId, size: blob.size, width, height, caption: alt };
++}
++/** The text blocks for a parcel (pictures are added on their own). */
++function textBlocks(p: Parcel): Block[] {
++  if (p.type === 'names') {
++    const out = p.title ? [para('h3', p.title)] : [];
++    return out.concat((p.names ?? []).map(n => (p.as === 'todo' ? list('todo', n) : list('bulleted', n))));
++  }
++  if (p.type === 'book') {
++    const out = [para('h2', p.title || '')];
++    if (p.subtitle) out.push(para('text', p.subtitle));
++    if (p.authors?.length) out.push(para('text', W.by(p.authors.join(', '))));
++    const facts = [p.level ? `${W.level}: ${p.level}` : '', p.pages ? `${W.pages}: ${p.pages}` : '', p.year ? `${W.year}: ${p.year}` : ''].filter(Boolean);
++    return out.concat(facts.map(f => list('bulleted', f)));
++  }
++  if (p.type === 'outline') {
++    const out: Block[] = [];
++    for (const it of p.items ?? []) {
++      if (it.kind === 'h1' || it.kind === 'h2' || it.kind === 'h3') out.push(para(it.kind, it.text || ''));
++      else if (it.kind === 'p') out.push(para('text', it.text || ''));
++      else if (it.kind === 'li') {
++        const t = it.text || '', box = /^[☐☑]\s*/.exec(t);
++        out.push(box ? list('todo', t.slice(box[0].length), t.startsWith('☑')) : list(it.ordered ? 'numbered' : 'bulleted', t));
++      } else if (it.kind === 'table') (it.rows ?? []).forEach(r => out.push(list('bulleted', r.filter(Boolean).join(' · '))));
++    }
++    return out;
++  }
++  return [];
++}
++const pictureOf = (p: Parcel) => (p.type === 'picture' ? p.blob : p.type === 'book' ? p.cover : null) || null;
++const altOf = (p: Parcel) => (p.type === 'book' ? W.cover(p.title || '') : p.alt || p.title || '');
++
++/** Where the cursor was in the page editor: the block to add after (call before focus moves away). */
++export function pageTarget(): { std: any; after: any | null } | null {
++  const std = (document.querySelector('affine-page-root') as any)?.std;
++  if (!std) return null;
++  let model: any = null;
++  try {
++    const sel = [...(std.selection?.value ?? [])].reverse().find((s: any) => s.from?.blockId || s.blockId);
++    const id = sel?.from?.blockId || sel?.blockId;
++    model = id ? std.store.getBlock(id)?.model : null;
++    while (model && model.parent && model.parent.flavour !== 'affine:note') model = model.parent;
++    if (model && model.parent?.flavour !== 'affine:note') model = null;
++  } catch {
++    model = null;
++  }
++  return { std, after: model };
++}
++
++/** Puts a parcel into the open page (after the cursor, or at the end) or onto the open whiteboard. */
++export async function insertParcel(p: Parcel, target: ReturnType<typeof pageTarget>) {
++  const board = boardStd();
++  const pic = pictureOf(p);
++  if (board) {
++    const at = boardCenter(board);
++    if (p.type === 'names') {
++      const names = p.names ?? [];
++      const rows: string[][] = [];
++      for (let i = 0; i < names.length; i += 5) rows.push(names.slice(i, i + 5));
++      if (rows.length) addStickyGrid(board, rows, at);
++      return;
++    }
++    if (pic) await addImages(board, [new File([pic], 'picture', { type: pic.type || 'image/png' })], { point: at, shouldTransformPoint: false, maxWidth: 640 });
++    const blocks = textBlocks(p);
++    if (blocks.length) addTextNote(board, blocks, [at[0] + (pic ? 420 : 0), at[1]]);
++    return;
++  }
++  const std = target?.std ?? (document.querySelector('affine-page-root') as any)?.std;
++  if (!std) throw new Error('no-editor');
++  const store = std.store;
++  const blocks = textBlocks(p);
++  if (pic) {
++    const img = { flavour: 'affine:image', blockProps: await imageProps(store, pic, altOf(p)) };
++    if (p.type === 'book') blocks.splice(Math.min(blocks.length, p.authors?.length ? 2 : 1), 0, img);
++    else blocks.push(img);
++  }
++  if (!blocks.length) return;
++  store.captureSync();
++  store.transact(() => {
++    const after = target?.after && store.getBlock(target.after.id) ? target.after : null;
++    // (addSiblingBlocks takes each block's props flat; addBlocks takes them as blockProps)
++    if (after) store.addSiblingBlocks(after, blocks.map(b => ({ flavour: b.flavour, ...b.blockProps })), 'after');
++    else {
++      const notes = (store.getModelsByFlavour('affine:note') as any[]).filter(n => n.props.displayMode !== NoteDisplayMode.EdgelessOnly);
++      const note = notes.at(-1) ?? null;
++      const noteId = note?.id ?? store.addBlock('affine:note', {}, store.root?.id);
++      store.addBlocks(blocks, noteId);
++    }
++  });
++  store.captureSync();
++}
++
++/** Send to Notes: a new page with what arrived; returns its id. */
++export async function newPageFrom(workspace: Workspace, p: Parcel): Promise<string> {
++  const pic = pictureOf(p);
++  const doc = workspace.scope.get(DocsService).createDoc({
++    title: p.title || '',
++    docProps: {
++      onStoreLoad: (store: any, { noteId, paragraphId }: { noteId: string; paragraphId: string }) => {
++        const first = store.getBlock(paragraphId);
++        if (first) store.deleteBlock(first.model);
++        const blocks = textBlocks(p).filter((b, i) => !(i === 0 && (p.type === 'book' || p.type === 'names') && (b.blockProps.type === 'h2' || b.blockProps.type === 'h3')));
++        if (blocks.length) store.addBlocks(blocks, noteId);
++        else store.addBlock('affine:paragraph', { type: 'text', text: new Text('') }, noteId);
++        // the picture goes first, once it's stored with the notebook's files
++        if (pic) imageProps(store, pic, altOf(p)).then(props => store.addBlock('affine:image', props, noteId, 0)).catch(() => {});
++      },
++    },
++  });
++  return doc.id;
++}
 diff --git a/packages/frontend/core/src/components/classmap/chime.ts b/packages/frontend/core/src/components/classmap/chime.ts
 new file mode 100644
 index 0000000..7b1e071
@@ -2380,24 +2790,28 @@ index 0000000..da695a8
 +}
 diff --git a/packages/frontend/core/src/components/classmap/classmap-extras.tsx b/packages/frontend/core/src/components/classmap/classmap-extras.tsx
 new file mode 100644
-index 0000000..bcb1aff
+index 0000000..b9943b8
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/classmap-extras.tsx
-@@ -0,0 +1,132 @@
+@@ -0,0 +1,182 @@
 +// ClassMap Notes: things that run quietly while a notebook is open.
 +//  • adds the teacher templates once per notebook
 +//  • reminds the teacher to back up every two weeks (a note in the corner, never a pop-up)
 +//  • hosts Send or receive (and opens it for a receive link)
 +//  • hosts Live board (and opens it for a live link)
 +//  • shows Class tools on any whiteboard (sticky notes, stamps, timer, name picker…)
++//  • keeps the readable copy of every page that the other ClassMap apps read, and makes a new page
++//    from what another app sent with Send to Notes (catalog.ts)
 +import { notify } from '@affine/component';
 +import { useLiveData, useService } from '@toeverything/infra';
 +import { useEffect } from 'react';
 +
 +import { classmapLanguage } from '../../modules/cloud/local-only';
++import { WorkbenchService } from '../../modules/workbench';
 +import { WorkspaceService } from '../../modules/workspace';
 +import { backupNotebook, firstSeenAt, lastBackupAt } from './backup';
 +import { ClassMapBoardTools } from './board-tools';
++import { newPageFrom, sweepIndex, takeParcel, takeWanted } from './catalog';
 +import { ClassMapLiveHost } from './live-dialog';
 +import { ClassMapShareHost } from './share-dialog';
 +import { installClassMapTemplates } from './templates';
@@ -2433,9 +2847,55 @@ index 0000000..bcb1aff
 +
 +export { text as backupText };
 +
++// …/notes/#cm-take was opened: something another app sent is waiting (catalog.ts)
++let takeOnce = takeWanted();
++
 +export const ClassMapExtras = () => {
 +  const workspace = useService(WorkspaceService).workspace;
++  const workbench = useService(WorkbenchService).workbench;
 +  const name = useLiveData(workspace.name$) ?? 'notebook';
++
++  useEffect(() => {
++    // the readable copy of every page: soon after opening, every minute, and when the tab is left
++    let cancelled = false, running = false;
++    const sweep = () => {
++      if (cancelled || running) return;
++      running = true;
++      sweepIndex(workspace, name).catch(() => {}).finally(() => { running = false; });
++    };
++    const first = setTimeout(() => {
++      workspace.engine.doc.waitForDocReady(workspace.id).then(sweep).catch(() => {});
++    }, 3000);
++    const every = setInterval(sweep, 60000);
++    const hidden = () => { if (document.visibilityState === 'hidden') sweep(); };
++    document.addEventListener('visibilitychange', hidden);
++    return () => {
++      cancelled = true;
++      clearTimeout(first);
++      clearInterval(every);
++      document.removeEventListener('visibilitychange', hidden);
++    };
++  }, [workspace, name]);
++
++  useEffect(() => {
++    // Send to Notes from another ClassMap app: a new page with what it sent (once per link,
++    // even if this is drawn again while it's being made)
++    if (!takeOnce) return;
++    takeOnce = false;
++    workspace.engine.doc
++      .waitForDocReady(workspace.id)
++      .then(() => takeParcel())
++      .then(async p => {
++        if (!p) {
++          notify.error({ title: classmapLanguage() === 'es' ? 'No llegó nada. Vuelve a enviarlo.' : 'Nothing arrived. Try sending it again.' });
++          return;
++        }
++        const id = await newPageFrom(workspace, p);
++        workbench.openDoc(id);
++        notify.success({ title: classmapLanguage() === 'es' ? 'Llegó a una página nueva' : 'It’s on a new page' });
++      })
++      .catch(() => {});
++  }, [workspace, workbench]);
 +
 +  useEffect(() => {
 +    // templates: once per notebook, after its data has loaded
@@ -2766,6 +3226,101 @@ index 0000000..f647aab
 +    </div>
 +  );
 +}
+diff --git a/packages/frontend/core/src/components/classmap/grab-button.tsx b/packages/frontend/core/src/components/classmap/grab-button.tsx
+new file mode 100644
+index 0000000..194e11a
+--- /dev/null
++++ b/packages/frontend/core/src/components/classmap/grab-button.tsx
+@@ -0,0 +1,89 @@
++// ClassMap Notes: From ClassMap, the button beside Make slides. It shows ClassMap's own picker
++// (classmap.dev/grab/, from the ClassMap repo) over Notes in a frame on the same site; what's picked
++// comes back as a message and goes into the page where the cursor was (or onto the whiteboard).
++// The open page also goes on ClassMap's Recent list, and its readable copy is kept up to date
++// while it's edited (catalog.ts). Nothing leaves the browser.
++import { IconButton, notify } from '@affine/component';
++import { ImportIcon } from '@blocksuite/icons/rc';
++import { useLiveData, useService } from '@toeverything/infra';
++import { useCallback, useEffect, useRef } from 'react';
++
++import { classmapLanguage } from '../../modules/cloud/local-only';
++import { WorkspaceService } from '../../modules/workspace';
++import { indexOpenPage, insertParcel, markDirty, noteRecent, type Parcel, pageTarget } from './catalog';
++
++const ES = classmapLanguage() === 'es';
++const LABEL = ES ? 'Agregar de ClassMap: mapas, listas, libros, arte' : 'From ClassMap: charts, lists, books, art';
++const FAILED = ES ? 'No se pudo agregar. Inténtalo de nuevo.' : "Couldn't add that. Try again.";
++const TITLE = ES ? 'De ClassMap' : 'From ClassMap';
++
++/** ClassMap's picker over this page; resolves with what was picked, or null. */
++function pickFromClassMap(): Promise<Parcel | null> {
++  return new Promise(resolve => {
++    const frame = document.createElement('iframe');
++    frame.src = new URL('/grab/?for=notes', location.origin).href;
++    frame.title = TITLE;
++    frame.dataset.testid = 'cm-grab-frame';
++    frame.setAttribute('style', 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:10000;background:transparent;color-scheme:normal');
++    const done = (p: Parcel | null) => {
++      removeEventListener('message', onMessage);
++      frame.remove();
++      resolve(p);
++    };
++    const onMessage = (e: MessageEvent) => {
++      if (e.source !== frame.contentWindow || e.origin !== location.origin || e.data?.type !== 'cm-grab') return;
++      done(e.data.parcel || null);
++    };
++    addEventListener('message', onMessage);
++    frame.addEventListener('load', () => frame.contentWindow?.focus());
++    document.body.append(frame);
++  });
++}
++
++export const ClassMapGrabButton = ({ pageId }: { pageId?: string }) => {
++  const workspace = useService(WorkspaceService).workspace;
++  const notebook = useLiveData(workspace.name$) ?? '';
++  const busy = useRef(false);
++
++  // Recent, and the readable copy kept fresh while the page is edited
++  useEffect(() => {
++    if (!pageId) return;
++    const title = () => workspace.docCollection.meta.docMetas.find(m => m.id === pageId)?.title || '';
++    noteRecent(workspace.id, pageId, title());
++    const ydoc = workspace.docCollection.getDoc(pageId)?.spaceDoc;
++    let timer: ReturnType<typeof setTimeout> | undefined;
++    const refresh = () => {
++      clearTimeout(timer);
++      timer = setTimeout(() => {
++        noteRecent(workspace.id, pageId, title());
++        indexOpenPage(workspace, pageId, notebook).catch(() => {});
++      }, 1500);
++    };
++    ydoc?.on('update', refresh);
++    const first = setTimeout(() => indexOpenPage(workspace, pageId, notebook).catch(() => {}), 1500);
++    return () => {
++      ydoc?.off('update', refresh);
++      clearTimeout(timer);
++      clearTimeout(first);
++      markDirty(pageId); // the next sweep brings it up to date (the page may be on its way out)
++    };
++  }, [pageId, workspace, notebook]);
++
++  const onClick = useCallback(() => {
++    if (busy.current) return;
++    busy.current = true;
++    const target = pageTarget(); // where the cursor is, before the picker takes the focus
++    pickFromClassMap()
++      .then(p => (p ? insertParcel(p, target) : undefined))
++      .catch(() => notify.error({ title: FAILED }))
++      .finally(() => {
++        busy.current = false;
++      });
++  }, []);
++
++  return (
++    <IconButton size="20" tooltip={LABEL} aria-label={LABEL} data-testid="cm-grab-button" onClick={onClick}>
++      <ImportIcon />
++    </IconButton>
++  );
++};
 diff --git a/packages/frontend/core/src/components/classmap/lens.ts b/packages/frontend/core/src/components/classmap/lens.ts
 new file mode 100644
 index 0000000..fe960f9
@@ -4132,10 +4687,10 @@ index 0000000..5afd13e
 +}
 diff --git a/packages/frontend/core/src/components/classmap/live-dialog.tsx b/packages/frontend/core/src/components/classmap/live-dialog.tsx
 new file mode 100644
-index 0000000..7ae1816
+index 0000000..3063aa6
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/live-dialog.tsx
-@@ -0,0 +1,1067 @@
+@@ -0,0 +1,1070 @@
 +// ClassMap Notes: LIVE BOARD. Work on one page together, live, with named cursors.
 +//  • the button at the top of a page opens it (ClassMapLiveButton)
 +//  • a live link (classmap.dev/notes/#live=CODE) opens it ready to join
@@ -4186,6 +4741,7 @@ index 0000000..7ae1816
 +  stopHosting,
 +  watchLive,
 +} from './live-session';
++import { countPeople, upToJoin, withList } from './words';   // the teacher's own words (Make it yours)
 +import qrcode from './qrcode-generator';
 +import { cleanCode, CODE_LEN, deviceName, formatCode } from './transfer';
 +
@@ -4279,8 +4835,9 @@ index 0000000..7ae1816
 +        `Se cortó la conexión de ${h}. Puedes seguir añadiendo cosas: irán para su aprobación cuando vuelva.`,
 +      blockedAdd: (h: string) => `Aquí puedes añadir cosas. Para mover o cambiar lo que ya hay, pídeselo a ${h}.`,
 +      blockedOffline: 'Sin conexión solo puedes añadir cosas. Mover o cambiar lo que ya hay espera a que vuelva la conexión.',
-+      klass: 'Con un grupo',
-+      klassSub: 'Hasta 39 personas entran desde su teléfono o Chromebook con el código QR.',
++      // a room: in the teacher's own words (words.ts), read when drawn
++      get klass() { return withList(); },
++      get klassSub() { return upToJoin(39); },
 +      canStickies: 'Solo notas adhesivas y sellos',
 +      canStickiesSub: 'Lo que añadan espera en un marco «Esperando» al lado de la pizarra hasta que lo apruebes.',
 +      autoApprove: 'Aprobar todo al momento',
@@ -4388,8 +4945,9 @@ index 0000000..7ae1816
 +        `${h}'s connection dropped. You can keep adding things: they go for approval when ${h} is back.`,
 +      blockedAdd: (h: string) => `You can add things here. To move or change what's already there, ask ${h}.`,
 +      blockedOffline: "While offline you can only add things. Moving or changing what's already there waits until you're back.",
-+      klass: 'With a group',
-+      klassSub: 'Up to 39 people join from a phone or Chromebook with the QR code.',
++      // a room: in the teacher's own words (words.ts), read when drawn
++      get klass() { return withList(); },
++      get klassSub() { return upToJoin(39); },
 +      canStickies: 'Sticky notes and stamps only',
 +      canStickiesSub: 'What they add waits in a "Waiting" frame beside the board until you approve it.',
 +      autoApprove: 'Approve everything as it comes',
@@ -5075,7 +5633,7 @@ index 0000000..7ae1816
 +  if (live.s !== 'hosting' && live.s !== 'guest') return null;
 +  const label =
 +    live.s === 'hosting'
-+      ? t.badgeHost(live.people.length) + (live.approvals.length ? t.badgeWaiting(live.approvals.length) : '')
++      ? (live.mode === 'class' ? `${ES ? 'En vivo' : 'Live'} · ${countPeople(live.people.length)}` : t.badgeHost(live.people.length)) + (live.approvals.length ? t.badgeWaiting(live.approvals.length) : '')
 +      : t.badgeGuest(live.hostName);
 +  const ok = live.s === 'hosting' || (live.connected && !live.hostAway);
 +  return (
@@ -10931,6 +11489,103 @@ index 0000000..ab4d47c
 +    },
 +  };
 +}
+diff --git a/packages/frontend/core/src/components/classmap/words.ts b/packages/frontend/core/src/components/classmap/words.ts
+new file mode 100644
+index 0000000..eb4fd0b
+--- /dev/null
++++ b/packages/frontend/core/src/components/classmap/words.ts
+@@ -0,0 +1,91 @@
++// ClassMap Notes: the words for lists and the people in them, as the teacher chose in ClassMap's
++// Make it yours ("What do you call them"), saved on this device as 'cm-terms'. The same choices and
++// shape as src/site/terms.js in the ClassMap repo:
++//   list:   list (the default) · class · team · group · custom   people: people (default) · students · players · members · custom
++// Only ClassMap's own wording in Notes changes (Board tools, Live board with a room); names and
++// anything typed are never touched. Read fresh each time, so a change in another app shows on the next draw.
++import { classmapLanguage } from '../../modules/cloud/local-only';
++
++type Word = { one: string; many: string; f: boolean };
++// en: [one, many]; es: [one, many, 'f' | 'm']
++const LIST: Record<string, { en: [string, string]; es: [string, string, 'f' | 'm'] }> = {
++  list: { en: ['list', 'lists'], es: ['lista', 'listas', 'f'] },
++  class: { en: ['class', 'classes'], es: ['clase', 'clases', 'f'] },
++  team: { en: ['team', 'teams'], es: ['equipo', 'equipos', 'm'] },
++  group: { en: ['group', 'groups'], es: ['grupo', 'grupos', 'm'] },
++};
++const PEOPLE: Record<string, { en: [string, string]; es: [string, string, 'f' | 'm'] }> = {
++  people: { en: ['person', 'people'], es: ['persona', 'personas', 'f'] },
++  students: { en: ['student', 'students'], es: ['estudiante', 'estudiantes', 'm'] },
++  players: { en: ['player', 'players'], es: ['jugador', 'jugadores', 'm'] },
++  members: { en: ['member', 'members'], es: ['miembro', 'miembros', 'm'] },
++};
++const clean = (w: unknown) =>
++  String(w ?? '')
++    .replace(/[^\p{L}\p{N}' -]/gu, '')
++    .replace(/\s+/g, ' ')
++    .trim()
++    .slice(0, 24);
++
++function saved(): Record<string, any> {
++  try {
++    return JSON.parse(localStorage.getItem('cm-terms') || '{}') || {};
++  } catch {
++    return {};
++  }
++}
++/** The chosen word, or null when it's the default (Notes keeps its own wording then). */
++function pick(table: typeof LIST, id: unknown, custom: any, dflt: string): Word | null {
++  const es = classmapLanguage() === 'es';
++  if (id === 'custom' && custom && clean(custom.en?.[0]) && clean(custom.en?.[1])) {
++    const en = [clean(custom.en[0]), clean(custom.en[1])].map(w => w.toLowerCase());
++    if (!es) return { one: en[0], many: en[1], f: false };
++    return { one: (clean(custom.es?.[0]) || en[0]).toLowerCase(), many: (clean(custom.es?.[1]) || en[1]).toLowerCase(), f: custom.es?.[2] === 'f' };
++  }
++  const key = typeof id === 'string' && table[id] ? id : dflt;
++  if (key === dflt) return null;
++  const w = table[key];
++  return es ? { one: w.es[0], many: w.es[1], f: w.es[2] === 'f' } : { one: w.en[0], many: w.en[1], f: false };
++}
++export const listWord = () => {
++  const s = saved();
++  return pick(LIST, s.list, s.listCustom, 'list');
++};
++export const peopleWord = () => {
++  const s = saved();
++  return pick(PEOPLE, s.people, s.peopleCustom, 'people');
++};
++const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
++
++// ── the phrases that use them ──
++const ES = () => classmapLanguage() === 'es';
++/** "28 people" / "28 students" / "28 jugadores" */
++export function countPeople(n: number) {
++  const p = peopleWord();
++  if (p) return `${n} ${n === 1 ? p.one : p.many}`;
++  return ES() ? `${n} ${n === 1 ? 'persona' : 'personas'}` : `${n} ${n === 1 ? 'person' : 'people'}`;
++}
++/** The Live board mode for a room: "With a group" / "With a class" / "Con un equipo" */
++export function withList() {
++  const l = listWord();
++  if (!l) return ES() ? 'Con un grupo' : 'With a group';
++  return ES() ? `Con ${l.f ? 'una' : 'un'} ${l.one}` : `With ${/^[aeiou]/i.test(l.one) ? 'an' : 'a'} ${l.one}`;
++}
++/** Under it: "Up to 39 people join…" / "Up to 39 students join…" */
++export function upToJoin(n: number) {
++  const p = peopleWord();
++  const many = p ? p.many : ES() ? 'personas' : 'people';
++  return ES() ? `Hasta ${n} ${many} entran desde su teléfono o Chromebook con el código QR.` : `Up to ${n} ${many} join from a phone or Chromebook with the QR code.`;
++}
++/** The label of the list chooser in Pick a name and Make groups: "Seating chart" / "Class" / "Equipo" */
++export function listLabel() {
++  const l = listWord();
++  if (!l) return ES() ? 'Plano de asientos' : 'Seating chart';
++  return cap(l.one);
++}
++/** When there are none: "There are no seating charts…" / "There are no classes…" */
++export function noLists() {
++  const l = listWord();
++  if (!l) return ES() ? 'Todavía no hay planos de asientos en este dispositivo. Crea uno en ClassMap.' : 'There are no seating charts on this device yet. Make one in ClassMap.';
++  return ES() ? `Todavía no hay ${l.many} en este dispositivo. Crea ${l.f ? 'una' : 'uno'} en ClassMap.` : `There are no ${l.many} on this device yet. Make one in ClassMap.`;
++}
 diff --git a/packages/frontend/core/src/components/pure/header-drop-down-button/index.tsx b/packages/frontend/core/src/components/pure/header-drop-down-button/index.tsx
 index d77c081..a25804e 100644
 --- a/packages/frontend/core/src/components/pure/header-drop-down-button/index.tsx
@@ -11616,21 +12271,22 @@ index 463b753..c74cc87 100644
              BUILD_CONFIG.appBuildType === 'canary' && (
                <SettingWrapper>
 diff --git a/packages/frontend/core/src/desktop/pages/workspace/detail-page/detail-page-header.tsx b/packages/frontend/core/src/desktop/pages/workspace/detail-page/detail-page-header.tsx
-index 5ab599e..e480d95 100644
+index 5ab599e..5e88d01 100644
 --- a/packages/frontend/core/src/desktop/pages/workspace/detail-page/detail-page-header.tsx
 +++ b/packages/frontend/core/src/desktop/pages/workspace/detail-page/detail-page-header.tsx
-@@ -43,6 +43,10 @@ import {
+@@ -43,6 +43,11 @@ import {
  
  import * as styles from './detail-page-header.css';
  import { useDetailPageHeaderResponsive } from './use-header-responsive';
 +import { LOCAL_ONLY } from '../../../../modules/cloud/local-only';
 +import { ClassMapLiveButton } from '../../../../components/classmap/live-dialog';
 +import { ClassMapSendButton } from '../../../../components/classmap/share-dialog';
++import { ClassMapGrabButton } from '../../../../components/classmap/grab-button';
 +import { ClassMapSlidesButton } from '../../../../components/classmap/slides-button';
  
  const Header = forwardRef<
    HTMLDivElement,
-@@ -140,9 +144,12 @@ export function JournalPageHeader({
+@@ -140,9 +145,13 @@ export function JournalPageHeader({
            containerWidth={containerWidth}
          />
        </div>
@@ -11638,13 +12294,14 @@ index 5ab599e..e480d95 100644
 +      {page && !hideShare && !LOCAL_ONLY ? (
          <SharePageButton workspace={workspace} page={page} />
        ) : null}
++      {page && LOCAL_ONLY ? <ClassMapGrabButton pageId={page.id} /> : null}
 +      {page && LOCAL_ONLY ? <ClassMapSlidesButton pageId={page.id} /> : null}
 +      {page && LOCAL_ONLY ? <ClassMapLiveButton pageId={page.id} /> : null}
 +      {page && LOCAL_ONLY ? <ClassMapSendButton pageId={page.id} /> : null}
      </Header>
    );
  }
-@@ -220,9 +227,12 @@ export function NormalPageHeader({
+@@ -220,9 +229,13 @@ export function NormalPageHeader({
  
        {!hidePresent ? <DetailPageHeaderPresentButton /> : null}
  
@@ -11652,6 +12309,7 @@ index 5ab599e..e480d95 100644
 +      {page && !hideShare && !LOCAL_ONLY ? (
          <SharePageButton workspace={workspace} page={page} />
        ) : null}
++      {page && LOCAL_ONLY ? <ClassMapGrabButton pageId={page.id} /> : null}
 +      {page && LOCAL_ONLY ? <ClassMapSlidesButton pageId={page.id} /> : null}
 +      {page && LOCAL_ONLY ? <ClassMapLiveButton pageId={page.id} /> : null}
 +      {page && LOCAL_ONLY ? <ClassMapSendButton pageId={page.id} /> : null}
@@ -11893,10 +12551,10 @@ index e60e98a..62155f1 100644
  
 diff --git a/packages/frontend/core/src/modules/cloud/local-only.ts b/packages/frontend/core/src/modules/cloud/local-only.ts
 new file mode 100644
-index 0000000..868bbdb
+index 0000000..34b5e49
 --- /dev/null
 +++ b/packages/frontend/core/src/modules/cloud/local-only.ts
-@@ -0,0 +1,38 @@
+@@ -0,0 +1,46 @@
 +// ClassMap Notes: the web build runs with no server at all. Notebooks are saved only in this
 +// browser (IndexedDB), so nothing here should ever call a server: no sign-in, no sync, no AI.
 +// Desktop and mobile builds keep the original behaviour.
@@ -11923,6 +12581,14 @@ index 0000000..868bbdb
 +      sessionStorage.setItem('cm-notes-receive', m[1]);
 +    } catch {
 +      // storage blocked: the link just opens Notes
++    }
++  }
++  // …/notes/#cm-take: another ClassMap app sent something here (Send to Notes; see classmap/catalog.ts)
++  if (location.hash === '#cm-take') {
++    try {
++      sessionStorage.setItem('cm-notes-take', String(Date.now()));
++    } catch {
++      // storage blocked
 +    }
 +  }
 +  // …/notes/#live=CODE: the same, for joining a live board
