@@ -4687,7 +4687,7 @@ index 0000000..5afd13e
 +}
 diff --git a/packages/frontend/core/src/components/classmap/live-dialog.tsx b/packages/frontend/core/src/components/classmap/live-dialog.tsx
 new file mode 100644
-index 0000000..3063aa6
+index 0000000..ab3fb9b
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/live-dialog.tsx
 @@ -0,0 +1,1070 @@
@@ -4990,7 +4990,7 @@ index 0000000..3063aa6
 +  history.replaceState(null, '', location.pathname + location.search);
 +}
 +
-+const useLive = () => useSyncExternalStore(watchLive, liveState);
++export const useLive = () => useSyncExternalStore(watchLive, liveState);
 +
 +const box: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 12, fontSize: 14, lineHeight: 1.5 };
 +const hint: React.CSSProperties = { fontSize: 12, color: 'var(--affine-text-secondary-color)', margin: 0 };
@@ -7417,6 +7417,91 @@ index 0000000..0faff25
 +  );
 +  return docs.filter(Boolean).map(d => d!.id);
 +}
+diff --git a/packages/frontend/core/src/components/classmap/phone-menu.tsx b/packages/frontend/core/src/components/classmap/phone-menu.tsx
+new file mode 100644
+index 0000000..e74c3bd
+--- /dev/null
++++ b/packages/frontend/core/src/components/classmap/phone-menu.tsx
+@@ -0,0 +1,79 @@
++// ClassMap Notes on a phone: one ClassMap button in a page's header instead of four.
++// The four (From ClassMap, Make slides, Live, Send or receive) stay in the page but are hidden on a
++// phone by brand/classmap.css (.cm-hdr-tools); this menu lists them by their own names and presses
++// them, so each works exactly as on a computer. On a computer this button is hidden instead.
++// Styles: brand/classmap.css (.cm-hdr-more, .cm-hdr-pop).
++import { useCallback, useEffect, useRef, useState } from 'react';
++import { createPortal } from 'react-dom';
++
++import { classmapLanguage } from '../../modules/cloud/local-only';
++import { useLive } from './live-dialog';
++
++const ES = classmapLanguage() === 'es';
++const LABEL = ES ? 'ClassMap: traer, diapositivas, en vivo, enviar' : 'ClassMap: bring in, slides, live, send';
++const IDS = ['cm-grab-button', 'cm-slides-button', 'cm-live-button', 'cm-share-button'];
++
++type Item = { id: string; label: string };
++
++export const ClassMapPhoneMenu = () => {
++  const ref = useRef<HTMLDivElement>(null);
++  const pop = useRef<HTMLDivElement>(null);
++  const [at, setAt] = useState({ top: 0, right: 8 });
++  const live = useLive();
++  const isLive = live.s === 'hosting' || live.s === 'guest';     // a red dot, as the Live button turns red
++  const [items, setItems] = useState<Item[] | null>(null);
++
++  // the four buttons sit next to this one, in .cm-hdr-tools
++  const tools = useCallback(() => ref.current?.parentElement?.querySelector<HTMLElement>('.cm-hdr-tools') ?? null, []);
++
++  const open = useCallback(() => {
++    const box = tools();
++    if (!box) return;
++    // the menu opens at the top of the page (AFFiNE's header sits under the page's own layers)
++    const r = ref.current!.getBoundingClientRect();
++    setAt({ top: r.bottom + 6, right: Math.max(8, innerWidth - r.right) });
++    setItems(
++      IDS.map(id => box.querySelector<HTMLElement>(`[data-testid="${id}"]`))
++        .filter((b): b is HTMLElement => !!b)
++        .map(b => ({ id: b.dataset.testid as string, label: b.getAttribute('aria-label') || b.title || '' }))
++    );
++  }, [tools]);
++  const close = useCallback(() => setItems(null), []);
++
++  useEffect(() => {
++    if (!items) return;
++    const outside = (e: PointerEvent) => { const n = e.target as Node; if (!ref.current?.contains(n) && !pop.current?.contains(n)) close(); };
++    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { close(); ref.current?.querySelector<HTMLButtonElement>('.cm-hdr-more')?.focus(); } };
++    document.addEventListener('pointerdown', outside, true);
++    document.addEventListener('keydown', key);
++    pop.current?.querySelector<HTMLButtonElement>('button')?.focus();
++    return () => { document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', key); };
++  }, [items, close]);
++
++  const press = (id: string) => {
++    close();
++    // after the menu is gone, so a dialog that opens gets the focus
++    setTimeout(() => tools()?.querySelector<HTMLElement>(`[data-testid="${id}"]`)?.click(), 0);
++  };
++
++  return (
++    <div ref={ref} className="cm-hdr-menu">
++      <button type="button" className="cm-hdr-more" aria-label={LABEL} title={LABEL} aria-haspopup="menu"
++        aria-expanded={!!items} data-testid="cm-phone-menu" data-live={isLive ? 'true' : undefined} onClick={() => (items ? close() : open())}>
++        <img src={`${location.pathname.startsWith('/notes') ? '/notes' : ''}/brand/wren.webp`} alt="" width="26" height="26" />
++      </button>
++      {items
++        ? createPortal(
++            <div ref={pop} className="cm-hdr-pop" role="menu" aria-label={LABEL} style={{ top: at.top, right: at.right }}>
++              {items.map(it => (
++                <button key={it.id} type="button" role="menuitem" data-for={it.id} onClick={() => press(it.id)}>
++                  {it.label}
++                </button>
++              ))}
++            </div>,
++            document.body
++          )
++        : null}
++    </div>
++  );
++};
 diff --git a/packages/frontend/core/src/components/classmap/qrcode-generator.d.ts b/packages/frontend/core/src/components/classmap/qrcode-generator.d.ts
 new file mode 100644
 index 0000000..da4e5fa
@@ -12271,10 +12356,10 @@ index 463b753..c74cc87 100644
              BUILD_CONFIG.appBuildType === 'canary' && (
                <SettingWrapper>
 diff --git a/packages/frontend/core/src/desktop/pages/workspace/detail-page/detail-page-header.tsx b/packages/frontend/core/src/desktop/pages/workspace/detail-page/detail-page-header.tsx
-index 5ab599e..5e88d01 100644
+index 5ab599e..d4ff7dc 100644
 --- a/packages/frontend/core/src/desktop/pages/workspace/detail-page/detail-page-header.tsx
 +++ b/packages/frontend/core/src/desktop/pages/workspace/detail-page/detail-page-header.tsx
-@@ -43,6 +43,11 @@ import {
+@@ -43,6 +43,12 @@ import {
  
  import * as styles from './detail-page-header.css';
  import { useDetailPageHeaderResponsive } from './use-header-responsive';
@@ -12283,10 +12368,11 @@ index 5ab599e..5e88d01 100644
 +import { ClassMapSendButton } from '../../../../components/classmap/share-dialog';
 +import { ClassMapGrabButton } from '../../../../components/classmap/grab-button';
 +import { ClassMapSlidesButton } from '../../../../components/classmap/slides-button';
++import { ClassMapPhoneMenu } from '../../../../components/classmap/phone-menu';
  
  const Header = forwardRef<
    HTMLDivElement,
-@@ -140,9 +145,13 @@ export function JournalPageHeader({
+@@ -140,9 +146,19 @@ export function JournalPageHeader({
            containerWidth={containerWidth}
          />
        </div>
@@ -12294,14 +12380,20 @@ index 5ab599e..5e88d01 100644
 +      {page && !hideShare && !LOCAL_ONLY ? (
          <SharePageButton workspace={workspace} page={page} />
        ) : null}
-+      {page && LOCAL_ONLY ? <ClassMapGrabButton pageId={page.id} /> : null}
-+      {page && LOCAL_ONLY ? <ClassMapSlidesButton pageId={page.id} /> : null}
-+      {page && LOCAL_ONLY ? <ClassMapLiveButton pageId={page.id} /> : null}
-+      {page && LOCAL_ONLY ? <ClassMapSendButton pageId={page.id} /> : null}
++      {page && LOCAL_ONLY ? (
++        // on a phone these four fold into one ClassMap button (phone-menu.tsx, brand/classmap.css)
++        <div className="cm-hdr-tools" style={{ display: 'contents' }}>
++          <ClassMapGrabButton pageId={page.id} />
++          <ClassMapSlidesButton pageId={page.id} />
++          <ClassMapLiveButton pageId={page.id} />
++          <ClassMapSendButton pageId={page.id} />
++        </div>
++      ) : null}
++      {page && LOCAL_ONLY ? <ClassMapPhoneMenu /> : null}
      </Header>
    );
  }
-@@ -220,9 +229,13 @@ export function NormalPageHeader({
+@@ -220,9 +236,19 @@ export function NormalPageHeader({
  
        {!hidePresent ? <DetailPageHeaderPresentButton /> : null}
  
@@ -12309,10 +12401,16 @@ index 5ab599e..5e88d01 100644
 +      {page && !hideShare && !LOCAL_ONLY ? (
          <SharePageButton workspace={workspace} page={page} />
        ) : null}
-+      {page && LOCAL_ONLY ? <ClassMapGrabButton pageId={page.id} /> : null}
-+      {page && LOCAL_ONLY ? <ClassMapSlidesButton pageId={page.id} /> : null}
-+      {page && LOCAL_ONLY ? <ClassMapLiveButton pageId={page.id} /> : null}
-+      {page && LOCAL_ONLY ? <ClassMapSendButton pageId={page.id} /> : null}
++      {page && LOCAL_ONLY ? (
++        // on a phone these four fold into one ClassMap button (phone-menu.tsx, brand/classmap.css)
++        <div className="cm-hdr-tools" style={{ display: 'contents' }}>
++          <ClassMapGrabButton pageId={page.id} />
++          <ClassMapSlidesButton pageId={page.id} />
++          <ClassMapLiveButton pageId={page.id} />
++          <ClassMapSendButton pageId={page.id} />
++        </div>
++      ) : null}
++      {page && LOCAL_ONLY ? <ClassMapPhoneMenu /> : null}
  
        {showDivider ? (
          <Divider orientation="vertical" style={{ height: 20, marginLeft: 4 }} />
