@@ -2790,10 +2790,10 @@ index 0000000..da695a8
 +}
 diff --git a/packages/frontend/core/src/components/classmap/classmap-extras.tsx b/packages/frontend/core/src/components/classmap/classmap-extras.tsx
 new file mode 100644
-index 0000000..b9943b8
+index 0000000..c5bbdf0
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/classmap-extras.tsx
-@@ -0,0 +1,182 @@
+@@ -0,0 +1,185 @@
 +// ClassMap Notes: things that run quietly while a notebook is open.
 +//  • adds the teacher templates once per notebook
 +//  • reminds the teacher to back up every two weeks (a note in the corner, never a pop-up)
@@ -2814,7 +2814,7 @@ index 0000000..b9943b8
 +import { newPageFrom, sweepIndex, takeParcel, takeWanted } from './catalog';
 +import { ClassMapLiveHost } from './live-dialog';
 +import { ClassMapShareHost } from './share-dialog';
-+import { installClassMapTemplates } from './templates';
++import { followLanguage, installClassMapTemplates } from './templates';
 +
 +const DAY = 24 * 60 * 60 * 1000;
 +const REMIND_EVERY = 14 * DAY;
@@ -2898,12 +2898,15 @@ index 0000000..b9943b8
 +  }, [workspace, workbench]);
 +
 +  useEffect(() => {
-+    // templates: once per notebook, after its data has loaded
++    // templates: once per notebook, after its data has loaded; then starter pages follow the language
 +    let cancelled = false;
 +    workspace.engine.doc
 +      .waitForDocReady(workspace.id)
 +      .then(() => {
-+        if (!cancelled) installClassMapTemplates(workspace);
++        if (cancelled) return;
++        installClassMapTemplates(workspace);
++        // starter pages made in the other language, still untouched, follow the language that's on
++        followLanguage(workspace).catch(() => {});
 +      })
 +      .catch(() => {});
 +    return () => {
@@ -10611,10 +10614,10 @@ index 0000000..6a6921d
 +};
 diff --git a/packages/frontend/core/src/components/classmap/templates.ts b/packages/frontend/core/src/components/classmap/templates.ts
 new file mode 100644
-index 0000000..662793b
+index 0000000..3603853
 --- /dev/null
 +++ b/packages/frontend/core/src/components/classmap/templates.ts
-@@ -0,0 +1,451 @@
+@@ -0,0 +1,661 @@
 +// ClassMap Notes: teacher templates (lesson plan, weekly planner, sub plan, KWL chart),
 +// in English and Spanish. They are added once to each notebook as template pages, in a
 +// "Templates" folder, and show up under Template in the sidebar and on every new page.
@@ -10641,7 +10644,7 @@ index 0000000..662793b
 +const blankRows = (cols: number, rows: number) =>
 +  Array.from({ length: rows }, () => Array.from({ length: cols }, () => ''));
 +
-+const EN: { folder: string; templates: Template[] } = {
++export const EN: { folder: string; templates: Template[] } = {
 +  folder: 'Templates',
 +  templates: [
 +    {
@@ -10796,7 +10799,7 @@ index 0000000..662793b
 +  ],
 +};
 +
-+const ES: { folder: string; templates: Template[] } = {
++export const ES: { folder: string; templates: Template[] } = {
 +  folder: 'Plantillas',
 +  templates: [
 +    {
@@ -10951,6 +10954,81 @@ index 0000000..662793b
 +  ],
 +};
 +
++// The welcome page of a new notebook (utils/first-app-data.ts), in both languages.
++export const WELCOME: Record<'en' | 'es', { notebook: string; title: string; blocks: Line[] }> = {
++  en: {
++    notebook: 'My notes',
++    title: 'Welcome to ClassMap Notes',
++    blocks: [
++      ['h2', 'Your notes stay on this device'],
++      [
++        'text',
++        'Everything you write here is saved in this browser only. Nothing is uploaded, there are no accounts, and it works without internet after your first visit.',
++      ],
++      ['h2', 'Getting started'],
++      ['bulleted', 'Press + in the sidebar to make a new page.'],
++      [
++        'bulleted',
++        'Use the button at the top left to switch to the whiteboard: an infinite board with a pen, shapes and sticky notes.',
++      ],
++      [
++        'bulleted',
++        'Type / in a page to add headings, checklists, tables, kanban boards, maths and YouTube videos.',
++      ],
++      [
++        'bulleted',
++        'Journals give you a page for each day.',
++      ],
++      [
++        'bulleted',
++        'The Templates folder has a weekly planner, lesson plan, sub plan and KWL chart. To start a page from one, use Template in the sidebar.',
++      ],
++      ['h2', 'Keep a copy'],
++      [
++        'text',
++        'Browsers can clear their storage. Now and then, save a copy: Settings → Storage → Back up everything. We remind you every two weeks.',
++      ],
++    ],
++  } as { notebook: string; title: string; blocks: Line[] },
++  es: {
++    notebook: 'Mis notas',
++    title: 'Bienvenida a ClassMap Notes',
++    blocks: [
++      ['h2', 'Tus notas se quedan en este dispositivo'],
++      [
++        'text',
++        'Todo lo que escribes aquí se guarda solo en este navegador. No se sube nada, no hay cuentas y funciona sin internet después de la primera visita.',
++      ],
++      ['h2', 'Para empezar'],
++      [
++        'bulleted',
++        'Pulsa + en la barra lateral para crear una página nueva.',
++      ],
++      [
++        'bulleted',
++        'Usa el botón de arriba a la izquierda para pasar a la pizarra: un espacio infinito con lápiz, formas y notas adhesivas.',
++      ],
++      [
++        'bulleted',
++        'Escribe / en una página para añadir títulos, listas de tareas, tablas, tableros kanban, fórmulas y videos de YouTube.',
++      ],
++      [
++        'bulleted',
++        'Diarios te da una página para cada día.',
++      ],
++      [
++        'bulleted',
++        'La carpeta Plantillas tiene un planificador semanal, un plan de clase, un plan para suplente y una tabla KWL. Para empezar una página con una, usa Plantilla en la barra lateral.',
++      ],
++      ['h2', 'Guarda una copia'],
++      [
++        'text',
++        'El navegador puede borrar sus datos. Guarda una copia de vez en cuando: Configuración → Almacenamiento → Guardar copia de todo. Te lo recordaremos cada dos semanas.',
++      ],
++    ],
++  } as { notebook: string; title: string; blocks: Line[] },
++};
++
 +function orders(count: number) {
 +  const out: string[] = [];
 +  let prev: string | null = null;
@@ -10983,7 +11061,7 @@ index 0000000..662793b
 +  return { rows, columns, cells };
 +}
 +
-+function writeLines(store: Store, noteId: string, lines: Line[]) {
++export function writeLines(store: Store, noteId: string, lines: Line[]) {
 +  for (const line of lines) {
 +    switch (line[0]) {
 +      case 'h2':
@@ -11064,6 +11142,141 @@ index 0000000..662793b
 +    localStorage.setItem(doneKey(id), String(Date.now()));
 +  } finally {
 +    installing.delete(id);
++  }
++}
++
++// ── Starter pages follow the language ──
++// The templates, their folder, the welcome page and the notebook's name are made once, in the
++// language that was on at that moment. When the language changes, the ones still exactly as they were
++// made are rewritten in the new language, in place (the same pages, so links to them still work).
++// Anything the teacher has changed, even one word, stays as it is.
++
++interface BlockLike {
++  flavour: string;
++  children: BlockLike[];
++  props: Record<string, unknown>;
++}
++
++// the words of a page as made: empty lines don't count; every table cell does
++function lineTexts(lines: Line[]): string[] {
++  const out: string[] = [];
++  for (const line of lines) {
++    if (line[0] === 'table') for (const row of line[1]) out.push(...row);
++    else if (line[0] === 'callout') out.push(line[2]);
++    else if (line[0] === 'divider') out.push('---');
++    else if (line[1]) out.push(line[1]);
++  }
++  return out;
++}
++
++// the words of a page now, or null if it has anything a starter page never had
++function storeTexts(store: Store): string[] | null {
++  const notes = store.getBlocksByFlavour('affine:note');
++  if (notes.length !== 1) return null;
++  const surface = store.getBlocksByFlavour('affine:surface')[0]?.model as unknown as
++    | { elementModels?: unknown[] }
++    | undefined;
++  if (surface?.elementModels?.length) return null; // drawn on, on the whiteboard
++  const out: string[] = [];
++  for (const b of notes[0].model.children as unknown as BlockLike[]) {
++    const p = b.props;
++    switch (b.flavour) {
++      case 'affine:paragraph':
++      case 'affine:list': {
++        const t = String(p.text ?? '');
++        if (t) out.push(t);
++        break;
++      }
++      case 'affine:callout':
++        for (const c of b.children) {
++          const t = String(c.props.text ?? '');
++          if (t) out.push(t);
++        }
++        break;
++      case 'affine:table': {
++        const byOrder = (a: { order: string }, z: { order: string }) =>
++          a.order < z.order ? -1 : a.order > z.order ? 1 : 0;
++        const rows = Object.values((p.rows ?? {}) as Record<string, { rowId: string; order: string }>).sort(byOrder);
++        const cols = Object.values((p.columns ?? {}) as Record<string, { columnId: string; order: string }>).sort(byOrder);
++        const cells = (p.cells ?? {}) as Record<string, { text?: unknown }>;
++        for (const r of rows) for (const c of cols) out.push(String(cells[`${r.rowId}:${c.columnId}`]?.text ?? ''));
++        break;
++      }
++      case 'affine:divider':
++        out.push('---');
++        break;
++      default:
++        return null; // a picture, a link card, a database…: it's been worked on
++    }
++  }
++  return out;
++}
++
++interface Page {
++  title: string;
++  lines: Line[];
++}
++
++// rewrite one page in the other language if it's still exactly as it was made
++async function followPage(docsService: DocsService, id: string, from: Page, to: Page) {
++  const { doc, release } = docsService.open(id);
++  try {
++    const stopLoad = doc.addPriorityLoad(10);
++    await doc.waitForSyncReady();
++    stopLoad();
++    const store = doc.blockSuiteDoc;
++    const now = storeTexts(store);
++    if (!now || now.join('\n') !== lineTexts(from.lines).join('\n')) return false;
++    const note = store.getBlocksByFlavour('affine:note')[0]?.model;
++    if (!note) return false;
++    store.transact(() => {
++      for (const child of [...note.children]) store.deleteBlock(child);
++      writeLines(store, note.id, to.lines);
++    });
++    doc.changeDocTitle(to.title);
++    return true;
++  } finally {
++    release();
++  }
++}
++
++const followKey = (workspaceId: string) => `cm-notes-starter-lang:${workspaceId}`;
++
++/** Rewrites this notebook's untouched starter pages in the language that's on now (once per change). */
++export async function followLanguage(workspace: Workspace) {
++  const lang = classmapLanguage();
++  const key = followKey(workspace.id);
++  try {
++    if (localStorage.getItem(key) === lang) return;
++  } catch {
++    return;
++  }
++  const [from, to] = lang === 'es' ? [EN, ES] : [ES, EN];
++  const [fromW, toW] = lang === 'es' ? [WELCOME.en, WELCOME.es] : [WELCOME.es, WELCOME.en];
++  const docsService = workspace.scope.get(DocsService);
++  const docs = docsService.list.docs$.value.filter(d => !d.trash$.value);
++  const pages: [Page, Page][] = from.templates.map((t, i) => [t, to.templates[i]]);
++  pages.push([{ title: fromW.title, lines: fromW.blocks }, { title: toW.title, lines: toW.blocks }]);
++  for (const [a, b] of pages) {
++    for (const d of docs.filter(d => d.title$.value === a.title)) {
++      await followPage(docsService, d.id, a, b).catch(() => false);
++    }
++  }
++  // the folder, if it still has the name it was given
++  const root = workspace.scope.get(OrganizeService).folderTree.rootFolder;
++  for (let tries = 0; tries < 5 && !root.children$.value.length; tries++) {
++    await new Promise(r => setTimeout(r, 200));
++  }
++  for (const node of root.children$.value) {
++    if (node.type$.value === 'folder' && node.name$.value === from.folder) node.rename(to.folder);
++  }
++  // and the notebook's name, if it's still "My notes" / "Mis notas"
++  const meta = workspace.docCollection.meta;
++  if (meta.name === fromW.notebook) meta.setName(toW.notebook);
++  try {
++    localStorage.setItem(key, lang);
++  } catch {
++    /* private browsing: it tries again next time */
 +  }
 +}
 diff --git a/packages/frontend/core/src/components/classmap/transfer.ts b/packages/frontend/core/src/components/classmap/transfer.ts
@@ -12930,99 +13143,26 @@ index 8e5188b..93989b0 100644
  
  /**
 diff --git a/packages/frontend/core/src/utils/first-app-data.ts b/packages/frontend/core/src/utils/first-app-data.ts
-index a875cfe..9051bc7 100644
+index a875cfe..3e50203 100644
 --- a/packages/frontend/core/src/utils/first-app-data.ts
 +++ b/packages/frontend/core/src/utils/first-app-data.ts
-@@ -4,8 +4,10 @@ import '../blocksuite/block-suite-editor';
- import { DebugLogger } from '@affine/debug';
- import { DEFAULT_WORKSPACE_NAME } from '@affine/env/constant';
+@@ -6,6 +6,8 @@ import { DEFAULT_WORKSPACE_NAME } from '@affine/env/constant';
  import onboardingUrl from '@affine/templates/onboarding.zip';
-+import { Text } from '@blocksuite/affine/store';
  import { ZipTransformer } from '@blocksuite/affine/widgets/linked-doc';
  
++import { WELCOME, writeLines } from '../components/classmap/templates';
 +import { classmapLanguage, LOCAL_ONLY } from '../modules/cloud/local-only';
  import { DocsService } from '../modules/doc';
  import { OrganizeService } from '../modules/organize';
  import {
-@@ -65,6 +67,116 @@ export async function buildShowcaseWorkspace(
+@@ -65,6 +67,31 @@ export async function buildShowcaseWorkspace(
    return { meta, defaultDocId: defaultDoc?.id };
  }
  
-+// ClassMap Notes: the first notebook starts with one welcome page of our own
-+// (instead of AFFiNE's tour, which talks about AFFiNE and its cloud features).
-+const welcome =
-+  classmapLanguage() === 'es'
-+    ? {
-+        notebook: 'Mis notas',
-+        title: 'Bienvenida a ClassMap Notes',
-+        blocks: [
-+          ['h2', 'Tus notas se quedan en este dispositivo'],
-+          [
-+            'text',
-+            'Todo lo que escribes aquí se guarda solo en este navegador. No se sube nada, no hay cuentas y funciona sin internet después de la primera visita.',
-+          ],
-+          ['h2', 'Para empezar'],
-+          [
-+            'bulleted',
-+            'Pulsa + en la barra lateral para crear una página nueva.',
-+          ],
-+          [
-+            'bulleted',
-+            'Usa el botón de arriba a la izquierda para pasar a la pizarra: un espacio infinito con lápiz, formas y notas adhesivas.',
-+          ],
-+          [
-+            'bulleted',
-+            'Escribe / en una página para añadir títulos, listas de tareas, tablas, tableros kanban, fórmulas y videos de YouTube.',
-+          ],
-+          [
-+            'bulleted',
-+            'Diarios te da una página para cada día.',
-+          ],
-+          [
-+            'bulleted',
-+            'La carpeta Plantillas tiene un planificador semanal, un plan de clase, un plan para suplente y una tabla KWL. Para empezar una página con una, usa Plantilla en la barra lateral.',
-+          ],
-+          ['h2', 'Guarda una copia'],
-+          [
-+            'text',
-+            'El navegador puede borrar sus datos. Guarda una copia de vez en cuando: Configuración → Almacenamiento → Guardar copia de todo. Te lo recordaremos cada dos semanas.',
-+          ],
-+        ],
-+      }
-+    : {
-+        notebook: 'My notes',
-+        title: 'Welcome to ClassMap Notes',
-+        blocks: [
-+          ['h2', 'Your notes stay on this device'],
-+          [
-+            'text',
-+            'Everything you write here is saved in this browser only. Nothing is uploaded, there are no accounts, and it works without internet after your first visit.',
-+          ],
-+          ['h2', 'Getting started'],
-+          ['bulleted', 'Press + in the sidebar to make a new page.'],
-+          [
-+            'bulleted',
-+            'Use the button at the top left to switch to the whiteboard: an infinite board with a pen, shapes and sticky notes.',
-+          ],
-+          [
-+            'bulleted',
-+            'Type / in a page to add headings, checklists, tables, kanban boards, maths and YouTube videos.',
-+          ],
-+          [
-+            'bulleted',
-+            'Journals give you a page for each day.',
-+          ],
-+          [
-+            'bulleted',
-+            'The Templates folder has a weekly planner, lesson plan, sub plan and KWL chart. To start a page from one, use Template in the sidebar.',
-+          ],
-+          ['h2', 'Keep a copy'],
-+          [
-+            'text',
-+            'Browsers can clear their storage. Now and then, save a copy: Settings → Storage → Back up everything. We remind you every two weeks.',
-+          ],
-+        ],
-+      };
++// ClassMap Notes: the first notebook starts with one welcome page of our own (instead of AFFiNE's
++// tour, which talks about AFFiNE and its cloud features). Its words are in classmap/templates.ts, with
++// the templates, so they can follow the language later (followLanguage).
++const welcome = classmapLanguage() === 'es' ? WELCOME.es : WELCOME.en;
 +
 +async function buildClassMapWorkspace(workspacesService: WorkspacesService) {
 +  const meta = await workspacesService.create('local', async docCollection => {
@@ -13036,21 +13176,7 @@ index a875cfe..9051bc7 100644
 +    docProps: {
 +      onStoreLoad: (store, { noteId, paragraphId }) => {
 +        store.deleteBlock(store.getBlock(paragraphId)!.model);
-+        for (const [type, line] of welcome.blocks) {
-+          if (type === 'bulleted') {
-+            store.addBlock(
-+              'affine:list',
-+              { type: 'bulleted', text: new Text(line) },
-+              noteId
-+            );
-+          } else {
-+            store.addBlock(
-+              'affine:paragraph',
-+              { type: type as 'h2' | 'text', text: new Text(line) },
-+              noteId
-+            );
-+          }
-+        }
++        writeLines(store, noteId, welcome.blocks);
 +      },
 +    },
 +  });
@@ -13061,7 +13187,7 @@ index a875cfe..9051bc7 100644
  const logger = new DebugLogger('createFirstAppData');
  
  let firstAppDataPromise:
-@@ -83,10 +195,14 @@ export function createFirstAppData(workspacesService: WorkspacesService) {
+@@ -83,10 +110,14 @@ export function createFirstAppData(workspacesService: WorkspacesService) {
      return;
    }
  
